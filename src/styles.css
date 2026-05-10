@@ -142,3 +142,108 @@
     color: var(--color-foreground);
   }
 }
+
+/* ===== Story canvas (Drawflow) ===== */
+.story-canvas {
+  background-image:
+    radial-gradient(circle, color-mix(in oklab, var(--foreground) 10%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.story-canvas .drawflow,
+.story-canvas .parent-drawflow {
+  width: 100%;
+  height: 100%;
+}
+.story-canvas .drawflow .drawflow-node {
+  background: transparent;
+  border: none;
+  padding: 0;
+  box-shadow: none;
+  min-width: 220px;
+}
+.story-canvas .drawflow .drawflow-node.selected .story-node {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.story-canvas .drawflow .connection .main-path {
+  stroke: color-mix(in oklab, var(--foreground) 55%, transparent);
+  stroke-width: 2px;
+}
+.story-canvas .drawflow .connection .main-path:hover {
+  stroke: var(--primary);
+}
+.story-canvas .drawflow .input,
+.story-canvas .drawflow .output {
+  background: var(--card);
+  border: 2px solid var(--primary);
+  width: 14px;
+  height: 14px;
+}
+
+.story-node {
+  background: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 4px 18px -8px color-mix(in oklab, var(--foreground) 25%, transparent);
+  padding: 10px 12px;
+  font-family: inherit;
+  width: 220px;
+}
+.story-node-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.story-node-badge {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+}
+.story-node-title {
+  margin: 6px 0 8px;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.3;
+  word-break: break-word;
+}
+.story-node-outs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px dashed var(--border);
+  padding-top: 6px;
+}
+.story-node-out {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--foreground);
+}
+.story-node-out-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--primary);
+}
+.story-node-out-idx {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+.story-node-out-empty {
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+.story-node-situation { border-left: 4px solid var(--chart-2); }
+.story-node-combat { border-left: 4px solid var(--chart-1); }
+.story-node-end { border-left: 4px solid var(--chart-4); }
+.story-node-start { box-shadow: 0 0 0 2px var(--primary), 0 6px 22px -6px color-mix(in oklab, var(--primary) 50%, transparent); }
+

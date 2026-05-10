@@ -1,0 +1,277 @@
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { storyStore, useStory } from "@/lib/story-store";
+import {
+  ATTRIBUTES,
+  type Attribute,
+  type NodeData,
+  type SituationData,
+} from "@/lib/story-types";
+import { Plus, Star, Trash2 } from "lucide-react";
+
+interface Props {
+  selectedId: number | null;
+  onDelete: (id: number) => void;
+}
+
+export function NodeInspector({ selectedId, onDelete }: Props) {
+  const { nodes, enemies, meta } = useStory();
+
+  if (selectedId === null) {
+    return (
+      <div className="p-4 text-sm text-muted-foreground">
+        Selecciona un nodo del canvas para editarlo.
+      </div>
+    );
+  }
+
+  const data = nodes[String(selectedId)];
+  if (!data) {
+    return (
+      <div className="p-4 text-sm text-muted-foreground">
+        Nodo sin datos. Recarga la página.
+      </div>
+    );
+  }
+
+  const update = (patch: Partial<NodeData>) =>
+    storyStore.setNode(String(selectedId), { ...data, ...patch } as NodeData);
+
+  const isStart = meta.startNodeId === selectedId;
+
+  return (
+    <div className="flex flex-col gap-3 p-3">
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+          Nodo #{selectedId} · {data.kind}
+        </span>
+        <div className="flex gap-1">
+          <Button
+            size="icon"
+            variant={isStart ? "default" : "outline"}
+            className="h-7 w-7"
+            title="Marcar como inicio"
+            onClick={() =>
+              storyStore.setMeta({ startNodeId: isStart ? null : selectedId })
+            }
+          >
+            <Star className="h-3 w-3" />
+          </Button>
+          <Button
+            size="icon"
+            variant="outline"
+            className="h-7 w-7"
+            onClick={() => onDelete(selectedId)}
+          >
+            <Trash2 className="h-3 w-3" />
+          </Button>
+        </div>
+      </div>
+
+      <div>
+        <Label className="text-xs">Título</Label>
+        <Input
+          value={data.title}
+          onChange={(e) => update({ title: e.target.value } as Partial<NodeData>)}
+          className="h-8"
+        />
+      </div>
+
+      <div>
+        <Label className="text-xs">Texto</Label>
+        <Textarea
+          value={data.text}
+          onChange={(e) => update({ text: e.target.value } as Partial<NodeData>)}
+          rows={4}
+        />
+      </div>
+
+      {data.kind === "situation" && <SituationFields data={data} update={update} />}
+
+      {data.kind === "combat" && (
+        <div>
+          <Label className="text-xs">Enemigo</Label>
+          <Select
+            value={data.enemyId ?? ""}
+            onValueChange={(v) => update({ enemyId: v || null })}
+          >
+            <SelectTrigger className="h-8">
+              <SelectValue placeholder="Selecciona un enemigo" />
+            </SelectTrigger>
+            <SelectContent>
+              {enemies.length === 0 && (
+                <div className="px-2 py-1 text-xs text-muted-foreground">
+                  Crea un enemigo en la pestaña Enemigos.
+                </div>
+              )}
+              {enemies.map((e) => (
+                <SelectItem key={e.id} value={e.id}>
+                  {e.name} (HP {e.hp})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            Salidas fijas: Victoria · Derrota · Huida.
+          </p>
+        </div>
+      )}
+
+      {data.kind === "end" && (
+        <div>
+          <Label className="text-xs">Tipo de final</Label>
+          <Select
+            value={data.outcome}
+            onValueChange={(v) => update({ outcome: v as "victory" | "defeat" | "neutral" })}
+          >
+            <SelectTrigger className="h-8">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="victory">Victoria</SelectItem>
+              <SelectItem value="defeat">Derrota</SelectItem>
+              <SelectItem value="neutral">Neutro</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SituationFields({
+  data,
+  update,
+}: {
+  data: SituationData;
+  update: (patch: Partial<NodeData>) => void;
+}) {
+  return (
+    <>
+      <div>
+        <Label className="text-xs">Modo de resolución</Label>
+        <Select
+          value={data.mode}
+          onValueChange={(v) => {
+            if (v === "roll") {
+              update({
+                mode: "roll",
+                attribute: "fuerza",
+                dc: 12,
+              } as Partial<NodeData>);
+            } else {
+              update({
+                mode: "choices",
+                options: [{ id: crypto.randomUUID(), label: "Opción 1" }],
+              } as Partial<NodeData>);
+            }
+          }}
+        >
+          <SelectTrigger className="h-8">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="choices">Opciones libres</SelectItem>
+            <SelectItem value="roll">Tirada (éxito/fallo)</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {data.mode === "roll" ? (
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <Label className="text-xs">Atributo</Label>
+            <Select
+              value={data.attribute}
+              onValueChange={(v) => update({ attribute: v as Attribute } as Partial<NodeData>)}
+            >
+              <SelectTrigger className="h-8">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ATTRIBUTES.map((a) => (
+                  <SelectItem key={a.value} value={a.value}>
+                    {a.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs">Dificultad (DC)</Label>
+            <Input
+              type="number"
+              min={5}
+              max={25}
+              value={data.dc}
+              onChange={(e) => update({ dc: Number(e.target.value) } as Partial<NodeData>)}
+              className="h-8"
+            />
+          </div>
+        </div>
+      ) : (
+        <div>
+          <div className="mb-1 flex items-center justify-between">
+            <Label className="text-xs">Opciones</Label>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                update({
+                  options: [
+                    ...data.options,
+                    { id: crypto.randomUUID(), label: `Opción ${data.options.length + 1}` },
+                  ],
+                } as Partial<NodeData>)
+              }
+            >
+              <Plus className="h-3 w-3" />
+            </Button>
+          </div>
+          <div className="flex flex-col gap-1">
+            {data.options.map((opt, i) => (
+              <div key={opt.id} className="flex items-center gap-1">
+                <span className="w-5 text-center text-xs text-muted-foreground">{i + 1}</span>
+                <Input
+                  value={opt.label}
+                  onChange={(e) => {
+                    const options = data.options.map((o) =>
+                      o.id === opt.id ? { ...o, label: e.target.value } : o,
+                    );
+                    update({ options } as Partial<NodeData>);
+                  }}
+                  className="h-7 text-sm"
+                />
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7"
+                  disabled={data.options.length <= 1}
+                  onClick={() =>
+                    update({
+                      options: data.options.filter((o) => o.id !== opt.id),
+                    } as Partial<NodeData>)
+                  }
+                >
+                  <Trash2 className="h-3 w-3" />
+                </Button>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            Cada opción crea una salida en el nodo. Al cambiarlas se reinician las conexiones de ese nodo.
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
