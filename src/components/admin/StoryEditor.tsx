@@ -72,7 +72,6 @@ export function StoryEditor() {
 
     (async () => {
       const mod = await import("drawflow");
-      // @ts-expect-error - css side-effect import
       await import("drawflow/dist/drawflow.min.css");
       if (cancelled || !containerRef.current) return;
       const DrawflowCtor = mod.default;
