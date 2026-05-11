@@ -24,7 +24,7 @@ interface Props {
 }
 
 export function NodeInspector({ selectedId, onDelete }: Props) {
-  const { nodes, enemies, meta } = useStory();
+  const { nodes, enemies, items, meta } = useStory();
 
   if (selectedId === null) {
     return (
