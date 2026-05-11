@@ -24,7 +24,7 @@ interface Props {
 }
 
 export function NodeInspector({ selectedId, onDelete }: Props) {
-  const { nodes, enemies, meta } = useStory();
+  const { nodes, enemies, items, meta } = useStory();
 
   if (selectedId === null) {
     return (
@@ -126,6 +126,47 @@ export function NodeInspector({ selectedId, onDelete }: Props) {
         </div>
       )}
 
+      {data.kind === "treasure" && (
+        <>
+          <div>
+            <Label className="text-xs">Objeto a entregar</Label>
+            <Select
+              value={data.itemId ?? ""}
+              onValueChange={(v) => update({ itemId: v || null } as Partial<NodeData>)}
+            >
+              <SelectTrigger className="h-8">
+                <SelectValue placeholder="Selecciona un objeto" />
+              </SelectTrigger>
+              <SelectContent>
+                {items.length === 0 && (
+                  <div className="px-2 py-1 text-xs text-muted-foreground">
+                    Crea un objeto en la pestaña Objetos.
+                  </div>
+                )}
+                {items.map((i) => (
+                  <SelectItem key={i.id} value={i.id}>
+                    {i.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs">Cantidad</Label>
+            <Input
+              type="number"
+              min={1}
+              value={data.quantity}
+              onChange={(e) => update({ quantity: Number(e.target.value) } as Partial<NodeData>)}
+              className="h-8"
+            />
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Una sola salida: Continuar.
+          </p>
+        </>
+      )}
+
       {data.kind === "end" && (
         <div>
           <Label className="text-xs">Tipo de final</Label>
@@ -155,6 +196,7 @@ function SituationFields({
   data: SituationData;
   update: (patch: Partial<NodeData>) => void;
 }) {
+  const { items } = useStory();
   return (
     <>
       <div>
@@ -272,6 +314,31 @@ function SituationFields({
           </p>
         </div>
       )}
+
+      <div>
+        <Label className="text-xs">Objeto utilizable (opcional)</Label>
+        <Select
+          value={data.usableItemId ?? "__none__"}
+          onValueChange={(v) =>
+            update({ usableItemId: v === "__none__" ? null : v } as Partial<NodeData>)
+          }
+        >
+          <SelectTrigger className="h-8">
+            <SelectValue placeholder="Ninguno" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none__">Ninguno</SelectItem>
+            {items.map((i) => (
+              <SelectItem key={i.id} value={i.id}>
+                {i.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          Si el jugador lo tiene, podrá usarlo aquí (aplicará sus modificadores).
+        </p>
+      </div>
     </>
   );
 }

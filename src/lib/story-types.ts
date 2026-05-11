@@ -7,7 +7,29 @@ export const ATTRIBUTES: { value: Attribute; label: string }[] = [
   { value: "inteligencia", label: "Inteligencia" },
 ];
 
-export type NodeKind = "situation" | "combat" | "end";
+export type NodeKind = "situation" | "combat" | "end" | "treasure";
+
+export type ItemType = "weapon" | "armor" | "consumable" | "misc";
+
+export const ITEM_TYPES: { value: ItemType; label: string }[] = [
+  { value: "weapon", label: "Arma" },
+  { value: "armor", label: "Armadura" },
+  { value: "consumable", label: "Consumible" },
+  { value: "misc", label: "Objeto" },
+];
+
+export interface Item {
+  id: string;
+  name: string;
+  type: ItemType;
+  description: string;
+  /** Modificadores que aplica al atributo del personaje cuando está equipado/usado. */
+  modifiers: Partial<Record<Attribute, number>>;
+  /** Modificador de vida máxima / curación (positivo cura, negativo daña). */
+  hpModifier: number;
+  /** Si es consumible se elimina del inventario al usarse. */
+  consumable: boolean;
+}
 
 export interface Enemy {
   id: string;
@@ -32,6 +54,8 @@ export type SituationData =
       image?: string;
       mode: "choices";
       options: SituationOption[];
+      /** Item opcional que el jugador puede usar en esta situación. */
+      usableItemId?: string | null;
     }
   | {
       kind: "situation";
@@ -41,6 +65,7 @@ export type SituationData =
       mode: "roll";
       attribute: Attribute;
       dc: number;
+      usableItemId?: string | null;
     };
 
 export interface CombatData {
@@ -57,12 +82,22 @@ export interface EndData {
   outcome: "victory" | "defeat" | "neutral";
 }
 
-export type NodeData = SituationData | CombatData | EndData;
+export interface TreasureData {
+  kind: "treasure";
+  title: string;
+  text: string;
+  itemId: string | null;
+  quantity: number;
+}
+
+export type NodeData = SituationData | CombatData | EndData | TreasureData;
 
 export interface StoryMeta {
   title: string;
   initialHp: number;
   initialAttributes: Record<Attribute, number>;
+  /** Objetos con los que arranca el jugador. */
+  initialInventory: { itemId: string; quantity: number }[];
   startNodeId: number | null;
 }
 
@@ -70,6 +105,7 @@ export interface StoryFile {
   version: 1;
   meta: StoryMeta;
   enemies: Enemy[];
+  items: Item[];
   nodes: Record<string, NodeData>;
   drawflow: unknown;
 }
@@ -80,6 +116,7 @@ export const DEFAULT_META: StoryMeta = {
   title: "Mi aventura",
   initialHp: 20,
   initialAttributes: { fuerza: 5, agilidad: 5, carisma: 5, inteligencia: 5 },
+  initialInventory: [],
   startNodeId: null,
 };
 
@@ -91,10 +128,14 @@ export function defaultDataFor(kind: NodeKind): NodeData {
       text: "",
       mode: "choices",
       options: [{ id: crypto.randomUUID(), label: "Opción 1" }],
+      usableItemId: null,
     };
   }
   if (kind === "combat") {
     return { kind: "combat", title: "Combate", text: "", enemyId: null };
+  }
+  if (kind === "treasure") {
+    return { kind: "treasure", title: "Tesoro", text: "", itemId: null, quantity: 1 };
   }
   return { kind: "end", title: "Fin", text: "", outcome: "neutral" };
 }
@@ -102,12 +143,14 @@ export function defaultDataFor(kind: NodeKind): NodeData {
 export function outputsFor(data: NodeData): number {
   if (data.kind === "end") return 0;
   if (data.kind === "combat") return 3;
+  if (data.kind === "treasure") return 1;
   return data.mode === "roll" ? 2 : data.options.length;
 }
 
 export function outputLabels(data: NodeData): string[] {
   if (data.kind === "end") return [];
   if (data.kind === "combat") return ["Victoria", "Derrota", "Huida"];
+  if (data.kind === "treasure") return ["Continuar"];
   if (data.mode === "roll") return ["Éxito", "Fallo"];
   return data.options.map((o) => o.label || "Opción");
 }

@@ -7,6 +7,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { NodePalette } from "./NodePalette";
 import { NodeInspector } from "./NodeInspector";
 import { EnemyManager } from "./EnemyManager";
+import { ItemManager } from "./ItemManager";
 import { StorySettings } from "./StorySettings";
 import { storyStore, useStory } from "@/lib/story-store";
 import {
@@ -22,7 +23,13 @@ import { toast } from "sonner";
 
 function nodeHtml(id: number | string, data: NodeData, isStart: boolean): string {
   const kindLabel =
-    data.kind === "situation" ? "Situación" : data.kind === "combat" ? "Combate" : "Fin";
+    data.kind === "situation"
+      ? "Situación"
+      : data.kind === "combat"
+        ? "Combate"
+        : data.kind === "treasure"
+          ? "Tesoro"
+          : "Fin";
   const labels = outputLabels(data);
   const outsHtml = labels
     .map(
@@ -253,9 +260,10 @@ export function StoryEditor() {
         {/* Left panel */}
         <Card className="m-2 flex w-72 flex-col overflow-hidden rounded-lg p-0">
           <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col">
-            <TabsList className="m-2 grid grid-cols-3">
+            <TabsList className="m-2 grid grid-cols-4">
               <TabsTrigger value="palette">Nodos</TabsTrigger>
               <TabsTrigger value="enemies">Enemigos</TabsTrigger>
+              <TabsTrigger value="items">Objetos</TabsTrigger>
               <TabsTrigger value="settings">Ajustes</TabsTrigger>
             </TabsList>
             <ScrollArea className="flex-1">
@@ -264,6 +272,9 @@ export function StoryEditor() {
               </TabsContent>
               <TabsContent value="enemies" className="m-0">
                 <EnemyManager />
+              </TabsContent>
+              <TabsContent value="items" className="m-0">
+                <ItemManager />
               </TabsContent>
               <TabsContent value="settings" className="m-0">
                 <StorySettings />

@@ -244,6 +244,7 @@
 }
 .story-node-situation { border-left: 4px solid var(--chart-2); }
 .story-node-combat { border-left: 4px solid var(--chart-1); }
+.story-node-treasure { border-left: 4px solid var(--chart-3); }
 .story-node-end { border-left: 4px solid var(--chart-4); }
 .story-node-start { box-shadow: 0 0 0 2px var(--primary), 0 6px 22px -6px color-mix(in oklab, var(--primary) 50%, transparent); }
 
