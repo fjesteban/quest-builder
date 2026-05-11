@@ -196,6 +196,7 @@ function SituationFields({
   data: SituationData;
   update: (patch: Partial<NodeData>) => void;
 }) {
+  const { items } = useStory();
   return (
     <>
       <div>
@@ -313,6 +314,31 @@ function SituationFields({
           </p>
         </div>
       )}
+
+      <div>
+        <Label className="text-xs">Objeto utilizable (opcional)</Label>
+        <Select
+          value={data.usableItemId ?? "__none__"}
+          onValueChange={(v) =>
+            update({ usableItemId: v === "__none__" ? null : v } as Partial<NodeData>)
+          }
+        >
+          <SelectTrigger className="h-8">
+            <SelectValue placeholder="Ninguno" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none__">Ninguno</SelectItem>
+            {items.map((i) => (
+              <SelectItem key={i.id} value={i.id}>
+                {i.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          Si el jugador lo tiene, podrá usarlo aquí (aplicará sus modificadores).
+        </p>
+      </div>
     </>
   );
 }
