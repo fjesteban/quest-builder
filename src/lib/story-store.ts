@@ -3,6 +3,7 @@ import {
   DEFAULT_META,
   STORAGE_KEY,
   type Enemy,
+  type Item,
   type NodeData,
   type StoryFile,
   type StoryMeta,
@@ -11,6 +12,7 @@ import {
 interface StoryState {
   meta: StoryMeta;
   enemies: Enemy[];
+  items: Item[];
   nodes: Record<string, NodeData>;
   drawflow: unknown;
 }
@@ -20,21 +22,21 @@ const listeners = new Set<() => void>();
 let state: StoryState = load();
 
 function load(): StoryState {
-  if (typeof window === "undefined") {
-    return { meta: DEFAULT_META, enemies: [], nodes: {}, drawflow: null };
-  }
+  const empty: StoryState = { meta: DEFAULT_META, enemies: [], items: [], nodes: {}, drawflow: null };
+  if (typeof window === "undefined") return empty;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { meta: DEFAULT_META, enemies: [], nodes: {}, drawflow: null };
+    if (!raw) return empty;
     const parsed = JSON.parse(raw) as StoryFile;
     return {
       meta: { ...DEFAULT_META, ...parsed.meta },
       enemies: parsed.enemies ?? [],
+      items: parsed.items ?? [],
       nodes: parsed.nodes ?? {},
       drawflow: parsed.drawflow ?? null,
     };
   } catch {
-    return { meta: DEFAULT_META, enemies: [], nodes: {}, drawflow: null };
+    return empty;
   }
 }
 
@@ -47,6 +49,7 @@ function persist() {
       version: 1,
       meta: state.meta,
       enemies: state.enemies,
+      items: state.items,
       nodes: state.nodes,
       drawflow: state.drawflow,
     };
@@ -103,10 +106,26 @@ export const storyStore = {
     state = { ...state, enemies: state.enemies.filter((e) => e.id !== id) };
     notify();
   },
+  addItem(item: Item) {
+    state = { ...state, items: [...state.items, item] };
+    notify();
+  },
+  updateItem(id: string, patch: Partial<Item>) {
+    state = {
+      ...state,
+      items: state.items.map((i) => (i.id === id ? { ...i, ...patch } : i)),
+    };
+    notify();
+  },
+  removeItem(id: string) {
+    state = { ...state, items: state.items.filter((i) => i.id !== id) };
+    notify();
+  },
   replaceAll(file: StoryFile) {
     state = {
       meta: { ...DEFAULT_META, ...file.meta },
       enemies: file.enemies ?? [],
+      items: file.items ?? [],
       nodes: file.nodes ?? {},
       drawflow: file.drawflow ?? null,
     };
@@ -117,6 +136,7 @@ export const storyStore = {
       version: 1,
       meta: state.meta,
       enemies: state.enemies,
+      items: state.items,
       nodes: state.nodes,
       drawflow: state.drawflow,
     };
