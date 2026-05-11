@@ -126,6 +126,47 @@ export function NodeInspector({ selectedId, onDelete }: Props) {
         </div>
       )}
 
+      {data.kind === "treasure" && (
+        <>
+          <div>
+            <Label className="text-xs">Objeto a entregar</Label>
+            <Select
+              value={data.itemId ?? ""}
+              onValueChange={(v) => update({ itemId: v || null } as Partial<NodeData>)}
+            >
+              <SelectTrigger className="h-8">
+                <SelectValue placeholder="Selecciona un objeto" />
+              </SelectTrigger>
+              <SelectContent>
+                {items.length === 0 && (
+                  <div className="px-2 py-1 text-xs text-muted-foreground">
+                    Crea un objeto en la pestaña Objetos.
+                  </div>
+                )}
+                {items.map((i) => (
+                  <SelectItem key={i.id} value={i.id}>
+                    {i.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs">Cantidad</Label>
+            <Input
+              type="number"
+              min={1}
+              value={data.quantity}
+              onChange={(e) => update({ quantity: Number(e.target.value) } as Partial<NodeData>)}
+              className="h-8"
+            />
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Una sola salida: Continuar.
+          </p>
+        </>
+      )}
+
       {data.kind === "end" && (
         <div>
           <Label className="text-xs">Tipo de final</Label>
