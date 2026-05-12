@@ -67,6 +67,13 @@ export function ItemManager() {
             </Button>
           </div>
 
+          <div className="mb-2">
+            <ImageField
+              value={it.image}
+              onChange={(image) => storyStore.updateItem(it.id, { image })}
+            />
+          </div>
+
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label className="text-[10px] text-muted-foreground">Tipo</Label>
