@@ -129,40 +129,83 @@ export function NodeInspector({ selectedId, onDelete }: Props) {
       {data.kind === "treasure" && (
         <>
           <div>
-            <Label className="text-xs">Objeto a entregar</Label>
-            <Select
-              value={data.itemId ?? ""}
-              onValueChange={(v) => update({ itemId: v || null } as Partial<NodeData>)}
-            >
-              <SelectTrigger className="h-8">
-                <SelectValue placeholder="Selecciona un objeto" />
-              </SelectTrigger>
-              <SelectContent>
-                {items.length === 0 && (
-                  <div className="px-2 py-1 text-xs text-muted-foreground">
-                    Crea un objeto en la pestaña Objetos.
-                  </div>
-                )}
-                {items.map((i) => (
-                  <SelectItem key={i.id} value={i.id}>
-                    {i.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label className="text-xs">Cantidad</Label>
-            <Input
-              type="number"
-              min={1}
-              value={data.quantity}
-              onChange={(e) => update({ quantity: Number(e.target.value) } as Partial<NodeData>)}
-              className="h-8"
-            />
+            <div className="mb-1 flex items-center justify-between">
+              <Label className="text-xs">Pool de objetos posibles</Label>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  update({
+                    pool: [
+                      ...data.pool,
+                      { id: crypto.randomUUID(), itemId: null, quantity: 1 },
+                    ],
+                  } as Partial<NodeData>)
+                }
+              >
+                <Plus className="h-3 w-3" />
+              </Button>
+            </div>
+            <div className="flex flex-col gap-2">
+              {data.pool.map((entry, i) => (
+                <div key={entry.id} className="flex items-center gap-1">
+                  <span className="w-5 text-center text-xs text-muted-foreground">{i + 1}</span>
+                  <Select
+                    value={entry.itemId ?? ""}
+                    onValueChange={(v) => {
+                      const pool = data.pool.map((p) =>
+                        p.id === entry.id ? { ...p, itemId: v || null } : p,
+                      );
+                      update({ pool } as Partial<NodeData>);
+                    }}
+                  >
+                    <SelectTrigger className="h-8 flex-1">
+                      <SelectValue placeholder="Objeto" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {items.length === 0 && (
+                        <div className="px-2 py-1 text-xs text-muted-foreground">
+                          Crea un objeto en la pestaña Objetos.
+                        </div>
+                      )}
+                      {items.map((it) => (
+                        <SelectItem key={it.id} value={it.id}>
+                          {it.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    type="number"
+                    min={1}
+                    value={entry.quantity}
+                    onChange={(e) => {
+                      const pool = data.pool.map((p) =>
+                        p.id === entry.id ? { ...p, quantity: Number(e.target.value) } : p,
+                      );
+                      update({ pool } as Partial<NodeData>);
+                    }}
+                    className="h-8 w-14"
+                  />
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-7 w-7"
+                    disabled={data.pool.length <= 1}
+                    onClick={() =>
+                      update({
+                        pool: data.pool.filter((p) => p.id !== entry.id),
+                      } as Partial<NodeData>)
+                    }
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                </div>
+              ))}
+            </div>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            Una sola salida: Continuar.
+            Al jugarse, se entregará un objeto aleatorio del pool. Una sola salida: Continuar.
           </p>
         </>
       )}
