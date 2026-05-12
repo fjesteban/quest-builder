@@ -54,6 +54,12 @@ export function EnemyManager() {
               <Trash2 className="h-3 w-3" />
             </Button>
           </div>
+          <div className="mb-2">
+            <ImageField
+              value={e.image}
+              onChange={(image) => storyStore.updateEnemy(e.id, { image })}
+            />
+          </div>
           <div className="grid grid-cols-2 gap-2">
             {(
               [
