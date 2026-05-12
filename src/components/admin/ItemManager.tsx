@@ -13,6 +13,7 @@ import {
 import { storyStore, useStory } from "@/lib/story-store";
 import { ATTRIBUTES, ITEM_TYPES, type Attribute, type ItemType } from "@/lib/story-types";
 import { Plus, Trash2 } from "lucide-react";
+import { ImageField } from "./ImageField";
 
 export function ItemManager() {
   const { items } = useStory();
