@@ -28,11 +28,33 @@ function load(): StoryState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return empty;
     const parsed = JSON.parse(raw) as StoryFile;
+    const nodes: Record<string, NodeData> = {};
+    for (const [id, n] of Object.entries(parsed.nodes ?? {})) {
+      if (n && (n as NodeData).kind === "treasure") {
+        const legacy = n as unknown as { itemId?: string | null; quantity?: number; pool?: unknown };
+        if (!Array.isArray(legacy.pool)) {
+          nodes[id] = {
+            kind: "treasure",
+            title: (n as NodeData).title,
+            text: (n as NodeData).text,
+            pool: [
+              {
+                id: crypto.randomUUID(),
+                itemId: legacy.itemId ?? null,
+                quantity: legacy.quantity ?? 1,
+              },
+            ],
+          };
+          continue;
+        }
+      }
+      nodes[id] = n as NodeData;
+    }
     return {
       meta: { ...DEFAULT_META, ...parsed.meta },
       enemies: parsed.enemies ?? [],
       items: parsed.items ?? [],
-      nodes: parsed.nodes ?? {},
+      nodes,
       drawflow: parsed.drawflow ?? null,
     };
   } catch {
