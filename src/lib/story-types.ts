@@ -141,7 +141,12 @@ export function defaultDataFor(kind: NodeKind): NodeData {
     return { kind: "combat", title: "Combate", text: "", enemyId: null };
   }
   if (kind === "treasure") {
-    return { kind: "treasure", title: "Tesoro", text: "", itemId: null, quantity: 1 };
+    return {
+      kind: "treasure",
+      title: "Tesoro",
+      text: "",
+      pool: [{ id: crypto.randomUUID(), itemId: null, quantity: 1 }],
+    };
   }
   return { kind: "end", title: "Fin", text: "", outcome: "neutral" };
 }
