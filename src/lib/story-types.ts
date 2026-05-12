@@ -82,12 +82,18 @@ export interface EndData {
   outcome: "victory" | "defeat" | "neutral";
 }
 
+export interface TreasurePoolEntry {
+  id: string;
+  itemId: string | null;
+  quantity: number;
+}
+
 export interface TreasureData {
   kind: "treasure";
   title: string;
   text: string;
-  itemId: string | null;
-  quantity: number;
+  /** Conjunto de objetos posibles. Al jugarse, se entregará uno aleatorio del pool. */
+  pool: TreasurePoolEntry[];
 }
 
 export type NodeData = SituationData | CombatData | EndData | TreasureData;
@@ -135,7 +141,12 @@ export function defaultDataFor(kind: NodeKind): NodeData {
     return { kind: "combat", title: "Combate", text: "", enemyId: null };
   }
   if (kind === "treasure") {
-    return { kind: "treasure", title: "Tesoro", text: "", itemId: null, quantity: 1 };
+    return {
+      kind: "treasure",
+      title: "Tesoro",
+      text: "",
+      pool: [{ id: crypto.randomUUID(), itemId: null, quantity: 1 }],
+    };
   }
   return { kind: "end", title: "Fin", text: "", outcome: "neutral" };
 }
