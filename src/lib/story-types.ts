@@ -82,12 +82,18 @@ export interface EndData {
   outcome: "victory" | "defeat" | "neutral";
 }
 
+export interface TreasurePoolEntry {
+  id: string;
+  itemId: string | null;
+  quantity: number;
+}
+
 export interface TreasureData {
   kind: "treasure";
   title: string;
   text: string;
-  itemId: string | null;
-  quantity: number;
+  /** Conjunto de objetos posibles. Al jugarse, se entregará uno aleatorio del pool. */
+  pool: TreasurePoolEntry[];
 }
 
 export type NodeData = SituationData | CombatData | EndData | TreasureData;
