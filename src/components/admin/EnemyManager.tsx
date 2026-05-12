@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { storyStore, useStory } from "@/lib/story-store";
 import { Trash2, Plus } from "lucide-react";
+import { ImageField } from "./ImageField";
 
 export function EnemyManager() {
   const { enemies } = useStory();
