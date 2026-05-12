@@ -29,6 +29,8 @@ export interface Item {
   hpModifier: number;
   /** Si es consumible se elimina del inventario al usarse. */
   consumable: boolean;
+  /** Imagen descriptiva (data URL). */
+  image?: string | null;
 }
 
 export interface Enemy {
