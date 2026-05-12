@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { storyStore, useStory } from "@/lib/story-store";
 import { Trash2, Plus } from "lucide-react";
+import { ImageField } from "./ImageField";
 
 export function EnemyManager() {
   const { enemies } = useStory();
@@ -52,6 +53,12 @@ export function EnemyManager() {
             >
               <Trash2 className="h-3 w-3" />
             </Button>
+          </div>
+          <div className="mb-2">
+            <ImageField
+              value={e.image}
+              onChange={(image) => storyStore.updateEnemy(e.id, { image })}
+            />
           </div>
           <div className="grid grid-cols-2 gap-2">
             {(

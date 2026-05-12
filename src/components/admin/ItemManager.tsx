@@ -13,6 +13,7 @@ import {
 import { storyStore, useStory } from "@/lib/story-store";
 import { ATTRIBUTES, ITEM_TYPES, type Attribute, type ItemType } from "@/lib/story-types";
 import { Plus, Trash2 } from "lucide-react";
+import { ImageField } from "./ImageField";
 
 export function ItemManager() {
   const { items } = useStory();
@@ -64,6 +65,13 @@ export function ItemManager() {
             >
               <Trash2 className="h-3 w-3" />
             </Button>
+          </div>
+
+          <div className="mb-2">
+            <ImageField
+              value={it.image}
+              onChange={(image) => storyStore.updateItem(it.id, { image })}
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-2">

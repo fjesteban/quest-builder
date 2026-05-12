@@ -29,6 +29,8 @@ export interface Item {
   hpModifier: number;
   /** Si es consumible se elimina del inventario al usarse. */
   consumable: boolean;
+  /** Imagen descriptiva (data URL). */
+  image?: string | null;
 }
 
 export interface Enemy {
@@ -39,6 +41,8 @@ export interface Enemy {
   defense: number;
   damage: number;
   fleeDC: number;
+  /** Imagen descriptiva (data URL). */
+  image?: string | null;
 }
 
 export interface SituationOption {
