@@ -41,6 +41,8 @@ export interface Enemy {
   defense: number;
   damage: number;
   fleeDC: number;
+  /** Imagen descriptiva (data URL). */
+  image?: string | null;
 }
 
 export interface SituationOption {
