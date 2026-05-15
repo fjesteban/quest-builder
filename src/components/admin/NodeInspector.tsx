@@ -12,6 +12,7 @@ import {
 import { storyStore, useStory } from "@/lib/story-store";
 import {
   ATTRIBUTES,
+  collectEventPhrases,
   type Attribute,
   type NodeData,
   type SituationData,
@@ -228,6 +229,67 @@ export function NodeInspector({ selectedId, onDelete }: Props) {
           </Select>
         </div>
       )}
+
+      {data.kind === "event" && (
+        <div>
+          <Label className="text-xs">Frase / clave del evento</Label>
+          <Input
+            value={data.phrase}
+            onChange={(e) => update({ phrase: e.target.value } as Partial<NodeData>)}
+            placeholder="Ej. La contraseña del guardia"
+            className="h-8"
+          />
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            Al pasar por este nodo el jugador aprende esta frase. Otros nodos podrán requerirla
+            para ser accesibles.
+          </p>
+        </div>
+      )}
+
+      {data.kind !== "event" && <GateField data={data} update={update} />}
+    </div>
+  );
+}
+
+function GateField({
+  data,
+  update,
+}: {
+  data: Exclude<NodeData, { kind: "event" }>;
+  update: (patch: Partial<NodeData>) => void;
+}) {
+  const { nodes } = useStory();
+  const phrases = collectEventPhrases(nodes);
+  const current = data.requiredEventPhrase ?? "__none__";
+  return (
+    <div className="border-t pt-3">
+      <Label className="text-xs">Requiere evento (opcional)</Label>
+      <Select
+        value={current}
+        onValueChange={(v) =>
+          update({ requiredEventPhrase: v === "__none__" ? null : v } as Partial<NodeData>)
+        }
+      >
+        <SelectTrigger className="h-8">
+          <SelectValue placeholder="Sin requisito" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="__none__">Sin requisito</SelectItem>
+          {phrases.length === 0 && (
+            <div className="px-2 py-1 text-xs text-muted-foreground">
+              Crea un nodo Evento con una frase para usarlo aquí.
+            </div>
+          )}
+          {phrases.map((p) => (
+            <SelectItem key={p} value={p}>
+              {p}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <p className="mt-1 text-[11px] text-muted-foreground">
+        Si se define, este nodo solo será accesible para jugadores que conozcan la frase.
+      </p>
     </div>
   );
 }

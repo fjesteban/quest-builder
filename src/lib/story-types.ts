@@ -7,7 +7,7 @@ export const ATTRIBUTES: { value: Attribute; label: string }[] = [
   { value: "inteligencia", label: "Inteligencia" },
 ];
 
-export type NodeKind = "situation" | "combat" | "end" | "treasure";
+export type NodeKind = "situation" | "combat" | "end" | "treasure" | "event";
 
 export type ItemType = "weapon" | "armor" | "consumable" | "misc";
 
@@ -50,8 +50,14 @@ export interface SituationOption {
   label: string;
 }
 
+/** Campos comunes a todos los nodos que pueden ser bloqueados por un evento. */
+interface GatedNode {
+  /** Si está definido, el nodo solo será accesible si el jugador conoce ese evento. */
+  requiredEventPhrase?: string | null;
+}
+
 export type SituationData =
-  | {
+  | ({
       kind: "situation";
       title: string;
       text: string;
@@ -60,8 +66,8 @@ export type SituationData =
       options: SituationOption[];
       /** Item opcional que el jugador puede usar en esta situación. */
       usableItemId?: string | null;
-    }
-  | {
+    } & GatedNode)
+  | ({
       kind: "situation";
       title: string;
       text: string;
@@ -70,16 +76,16 @@ export type SituationData =
       attribute: Attribute;
       dc: number;
       usableItemId?: string | null;
-    };
+    } & GatedNode);
 
-export interface CombatData {
+export interface CombatData extends GatedNode {
   kind: "combat";
   title: string;
   text: string;
   enemyId: string | null;
 }
 
-export interface EndData {
+export interface EndData extends GatedNode {
   kind: "end";
   title: string;
   text: string;
@@ -92,7 +98,7 @@ export interface TreasurePoolEntry {
   quantity: number;
 }
 
-export interface TreasureData {
+export interface TreasureData extends GatedNode {
   kind: "treasure";
   title: string;
   text: string;
@@ -100,7 +106,20 @@ export interface TreasureData {
   pool: TreasurePoolEntry[];
 }
 
-export type NodeData = SituationData | CombatData | EndData | TreasureData;
+export interface EventData {
+  kind: "event";
+  title: string;
+  text: string;
+  /** Frase/clave que el jugador obtiene al pasar por este nodo. Permite acceder a nodos gated. */
+  phrase: string;
+}
+
+export type NodeData =
+  | SituationData
+  | CombatData
+  | EndData
+  | TreasureData
+  | EventData;
 
 export interface StoryMeta {
   title: string;
@@ -152,6 +171,9 @@ export function defaultDataFor(kind: NodeKind): NodeData {
       pool: [{ id: crypto.randomUUID(), itemId: null, quantity: 1 }],
     };
   }
+  if (kind === "event") {
+    return { kind: "event", title: "Evento", text: "", phrase: "" };
+  }
   return { kind: "end", title: "Fin", text: "", outcome: "neutral" };
 }
 
@@ -159,6 +181,7 @@ export function outputsFor(data: NodeData): number {
   if (data.kind === "end") return 0;
   if (data.kind === "combat") return 3;
   if (data.kind === "treasure") return 1;
+  if (data.kind === "event") return 1;
   return data.mode === "roll" ? 2 : data.options.length;
 }
 
@@ -166,6 +189,16 @@ export function outputLabels(data: NodeData): string[] {
   if (data.kind === "end") return [];
   if (data.kind === "combat") return ["Victoria", "Derrota", "Huida"];
   if (data.kind === "treasure") return ["Continuar"];
+  if (data.kind === "event") return ["Continuar"];
   if (data.mode === "roll") return ["Éxito", "Fallo"];
   return data.options.map((o) => o.label || "Opción");
+}
+
+/** Recolecta todas las frases-evento únicas definidas en la historia. */
+export function collectEventPhrases(nodes: Record<string, NodeData>): string[] {
+  const set = new Set<string>();
+  for (const n of Object.values(nodes)) {
+    if (n.kind === "event" && n.phrase.trim()) set.add(n.phrase.trim());
+  }
+  return Array.from(set).sort();
 }

@@ -5,6 +5,7 @@ const PALETTE: { kind: NodeKind; label: string; desc: string; color: string }[] 
   { kind: "situation", label: "Situación", desc: "Texto + opciones o tirada", color: "bg-chart-2/15 border-chart-2/40" },
   { kind: "combat", label: "Combate", desc: "Enemigo + 3 salidas", color: "bg-chart-1/15 border-chart-1/40" },
   { kind: "treasure", label: "Tesoro", desc: "Añade un objeto al inventario", color: "bg-chart-3/15 border-chart-3/40" },
+  { kind: "event", label: "Evento", desc: "Frase clave para desbloquear nodos", color: "bg-chart-5/15 border-chart-5/40" },
   { kind: "end", label: "Fin de partida", desc: "Sin salidas", color: "bg-chart-4/15 border-chart-4/40" },
 ];
 
