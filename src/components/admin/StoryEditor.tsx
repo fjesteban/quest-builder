@@ -312,8 +312,8 @@ export function StoryEditor() {
         </div>
 
         {/* Right inspector */}
-        <Card className="m-2 flex w-80 flex-col overflow-hidden rounded-lg p-0">
-          <div className="border-b px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <Card className="m-2 flex w-[26rem] flex-col overflow-hidden rounded-lg p-0 text-sm">
+          <div className="border-b px-3 py-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             Inspector
           </div>
           <ScrollArea className="flex-1">
