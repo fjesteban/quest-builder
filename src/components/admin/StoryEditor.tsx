@@ -29,7 +29,9 @@ function nodeHtml(id: number | string, data: NodeData, isStart: boolean): string
         ? "Combate"
         : data.kind === "treasure"
           ? "Tesoro"
-          : "Fin";
+          : data.kind === "event"
+            ? "Evento"
+            : "Fin";
   const labels = outputLabels(data);
   const outsHtml = labels
     .map(
