@@ -12,6 +12,7 @@ import {
 import { storyStore, useStory } from "@/lib/story-store";
 import {
   ATTRIBUTES,
+  collectEventPhrases,
   type Attribute,
   type NodeData,
   type SituationData,
