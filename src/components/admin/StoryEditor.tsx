@@ -173,7 +173,7 @@ export function StoryEditor() {
     const outs = outputsFor(data);
     const id = editorRef.current.addNode(
       kind,
-      kind === "end" ? 1 : 1,
+      1,
       outs,
       x,
       y,
