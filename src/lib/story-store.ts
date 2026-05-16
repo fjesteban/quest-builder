@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import {
   DEFAULT_META,
   STORAGE_KEY,
+  migrateItemType,
   type Enemy,
   type Item,
   type NodeData,
