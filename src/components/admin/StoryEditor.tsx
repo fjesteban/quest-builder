@@ -236,6 +236,11 @@ export function StoryEditor() {
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <Button size="sm" asChild>
+            <Link to="/play" target="_blank">
+              <Play className="h-3 w-3" /> Probar
+            </Link>
+          </Button>
           <Button size="sm" variant="outline" onClick={exportJson}>
             <Download className="h-3 w-3" /> Exportar
           </Button>
