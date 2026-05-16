@@ -18,7 +18,8 @@ import {
   type NodeKind,
   type StoryFile,
 } from "@/lib/story-types";
-import { Download, Upload, ZoomIn, ZoomOut, Maximize } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Download, Upload, ZoomIn, ZoomOut, Maximize, Play } from "lucide-react";
 import { toast } from "sonner";
 
 function nodeHtml(id: number | string, data: NodeData, isStart: boolean): string {
@@ -235,6 +236,11 @@ export function StoryEditor() {
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <Button size="sm" asChild>
+            <Link to="/play" target="_blank">
+              <Play className="h-3 w-3" /> Probar
+            </Link>
+          </Button>
           <Button size="sm" variant="outline" onClick={exportJson}>
             <Download className="h-3 w-3" /> Exportar
           </Button>
