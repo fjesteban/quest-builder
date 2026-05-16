@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import {
   DEFAULT_META,
   STORAGE_KEY,
+  migrateItemType,
   type Enemy,
   type Item,
   type NodeData,
@@ -53,7 +54,7 @@ function load(): StoryState {
     return {
       meta: { ...DEFAULT_META, ...parsed.meta },
       enemies: parsed.enemies ?? [],
-      items: parsed.items ?? [],
+      items: (parsed.items ?? []).map((i) => ({ ...i, type: migrateItemType(i.type as string) })),
       nodes,
       drawflow: parsed.drawflow ?? null,
     };

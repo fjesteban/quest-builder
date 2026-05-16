@@ -9,14 +9,42 @@ export const ATTRIBUTES: { value: Attribute; label: string }[] = [
 
 export type NodeKind = "situation" | "combat" | "end" | "treasure" | "event";
 
-export type ItemType = "weapon" | "armor" | "consumable" | "misc";
+export type ItemType =
+  | "weapon1h"
+  | "weapon2h"
+  | "shield"
+  | "helmet"
+  | "chest"
+  | "bracers"
+  | "greaves"
+  | "boots"
+  | "cape"
+  | "potion"
+  | "consumable"
+  | "misc";
 
 export const ITEM_TYPES: { value: ItemType; label: string }[] = [
-  { value: "weapon", label: "Arma" },
-  { value: "armor", label: "Armadura" },
+  { value: "weapon1h", label: "Arma una mano" },
+  { value: "weapon2h", label: "Arma dos manos" },
+  { value: "shield", label: "Escudo" },
+  { value: "helmet", label: "Casco" },
+  { value: "chest", label: "Pechera" },
+  { value: "bracers", label: "Brazales" },
+  { value: "greaves", label: "Grebas" },
+  { value: "boots", label: "Botas" },
+  { value: "cape", label: "Capa" },
+  { value: "potion", label: "Poción" },
   { value: "consumable", label: "Consumible" },
   { value: "misc", label: "Objeto" },
 ];
+
+/** Migra tipos antiguos a las nuevas categorías. */
+export function migrateItemType(t: string): ItemType {
+  if (t === "weapon") return "weapon1h";
+  if (t === "armor") return "chest";
+  const valid = ITEM_TYPES.some((x) => x.value === t);
+  return (valid ? t : "misc") as ItemType;
+}
 
 export interface Item {
   id: string;
