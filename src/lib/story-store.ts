@@ -64,20 +64,32 @@ function load(): StoryState {
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
+function writeNow() {
+  if (typeof window === "undefined") return;
+  const file: StoryFile = {
+    version: 1,
+    meta: state.meta,
+    enemies: state.enemies,
+    items: state.items,
+    nodes: state.nodes,
+    drawflow: state.drawflow,
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(file));
+}
 function persist() {
   if (typeof window === "undefined") return;
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    const file: StoryFile = {
-      version: 1,
-      meta: state.meta,
-      enemies: state.enemies,
-      items: state.items,
-      nodes: state.nodes,
-      drawflow: state.drawflow,
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(file));
+    saveTimer = null;
+    writeNow();
   }, 250);
+}
+function flush() {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  writeNow();
 }
 
 function notify() {
@@ -93,6 +105,7 @@ export const storyStore = {
   get(): StoryState {
     return state;
   },
+  flush,
   setMeta(patch: Partial<StoryMeta>) {
     state = { ...state, meta: { ...state.meta, ...patch } };
     notify();

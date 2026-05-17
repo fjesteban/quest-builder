@@ -237,7 +237,7 @@ export function StoryEditor() {
         </div>
         <div className="flex items-center gap-2">
           <Button size="sm" asChild>
-            <Link to="/play" target="_blank">
+            <Link to="/play" target="_blank" onClick={() => storyStore.flush()}>
               <Play className="h-3 w-3" /> Probar
             </Link>
           </Button>
