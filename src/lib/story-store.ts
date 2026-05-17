@@ -105,6 +105,7 @@ export const storyStore = {
   get(): StoryState {
     return state;
   },
+  flush,
   setMeta(patch: Partial<StoryMeta>) {
     state = { ...state, meta: { ...state.meta, ...patch } };
     notify();
