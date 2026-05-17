@@ -24,7 +24,7 @@ function Index() {
           D20 · Elige tu aventura
         </span>
         <h1 className="mt-6 text-balance text-5xl font-bold tracking-tight text-foreground sm:text-6xl">
-          Diseña historias guiadas con dados
+          Diseña tus historias guiadas con dados
         </h1>
         <p className="mt-4 text-balance text-base text-muted-foreground sm:text-lg">
           Construye tramas interactivas en un canvas visual: situaciones,
