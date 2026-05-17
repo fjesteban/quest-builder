@@ -5,9 +5,10 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { useStory } from "@/lib/story-store";
+import { storyStore, useStory } from "@/lib/story-store";
 import {
   ATTRIBUTES,
+  STORAGE_KEY,
   type Attribute,
   type Enemy,
   type Item,
@@ -61,6 +62,20 @@ function PlayPage() {
     () => new Map(story.enemies.map((e) => [e.id, e])),
     [story.enemies],
   );
+
+  useEffect(() => {
+    storyStore.reload();
+  }, []);
+
+  useEffect(() => {
+    const syncFromStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === STORAGE_KEY) {
+        storyStore.reload();
+      }
+    };
+    window.addEventListener("storage", syncFromStorage);
+    return () => window.removeEventListener("storage", syncFromStorage);
+  }, []);
 
   function pushLog(line: string) {
     setLog((l) => [...l, line]);

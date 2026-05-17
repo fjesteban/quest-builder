@@ -22,6 +22,39 @@ const listeners = new Set<() => void>();
 
 let state: StoryState = load();
 
+function normalizeState(file: Partial<StoryFile>): StoryState {
+  const nodes: Record<string, NodeData> = {};
+  for (const [id, n] of Object.entries(file.nodes ?? {})) {
+    if (n && (n as NodeData).kind === "treasure") {
+      const legacy = n as unknown as { itemId?: string | null; quantity?: number; pool?: unknown };
+      if (!Array.isArray(legacy.pool)) {
+        nodes[id] = {
+          kind: "treasure",
+          title: (n as NodeData).title,
+          text: (n as NodeData).text,
+          pool: [
+            {
+              id: crypto.randomUUID(),
+              itemId: legacy.itemId ?? null,
+              quantity: legacy.quantity ?? 1,
+            },
+          ],
+        };
+        continue;
+      }
+    }
+    nodes[id] = n as NodeData;
+  }
+
+  return {
+    meta: { ...DEFAULT_META, ...file.meta },
+    enemies: file.enemies ?? [],
+    items: (file.items ?? []).map((i) => ({ ...i, type: migrateItemType(i.type as string) })),
+    nodes,
+    drawflow: file.drawflow ?? null,
+  };
+}
+
 function load(): StoryState {
   const empty: StoryState = { meta: DEFAULT_META, enemies: [], items: [], nodes: {}, drawflow: null };
   if (typeof window === "undefined") return empty;
@@ -29,35 +62,7 @@ function load(): StoryState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return empty;
     const parsed = JSON.parse(raw) as StoryFile;
-    const nodes: Record<string, NodeData> = {};
-    for (const [id, n] of Object.entries(parsed.nodes ?? {})) {
-      if (n && (n as NodeData).kind === "treasure") {
-        const legacy = n as unknown as { itemId?: string | null; quantity?: number; pool?: unknown };
-        if (!Array.isArray(legacy.pool)) {
-          nodes[id] = {
-            kind: "treasure",
-            title: (n as NodeData).title,
-            text: (n as NodeData).text,
-            pool: [
-              {
-                id: crypto.randomUUID(),
-                itemId: legacy.itemId ?? null,
-                quantity: legacy.quantity ?? 1,
-              },
-            ],
-          };
-          continue;
-        }
-      }
-      nodes[id] = n as NodeData;
-    }
-    return {
-      meta: { ...DEFAULT_META, ...parsed.meta },
-      enemies: parsed.enemies ?? [],
-      items: (parsed.items ?? []).map((i) => ({ ...i, type: migrateItemType(i.type as string) })),
-      nodes,
-      drawflow: parsed.drawflow ?? null,
-    };
+    return normalizeState(parsed);
   } catch {
     return empty;
   }
@@ -92,8 +97,12 @@ function flush() {
   writeNow();
 }
 
-function notify() {
+function emit() {
   listeners.forEach((l) => l());
+}
+
+function notify() {
+  emit();
   persist();
 }
 
@@ -106,6 +115,10 @@ export const storyStore = {
     return state;
   },
   flush,
+  reload() {
+    state = load();
+    emit();
+  },
   setMeta(patch: Partial<StoryMeta>) {
     state = { ...state, meta: { ...state.meta, ...patch } };
     notify();
@@ -158,13 +171,7 @@ export const storyStore = {
     notify();
   },
   replaceAll(file: StoryFile) {
-    state = {
-      meta: { ...DEFAULT_META, ...file.meta },
-      enemies: file.enemies ?? [],
-      items: file.items ?? [],
-      nodes: file.nodes ?? {},
-      drawflow: file.drawflow ?? null,
-    };
+    state = normalizeState(file);
     notify();
   },
   exportJson(): string {
