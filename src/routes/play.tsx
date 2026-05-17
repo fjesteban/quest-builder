@@ -8,6 +8,7 @@ import { Separator } from "@/components/ui/separator";
 import { storyStore, useStory } from "@/lib/story-store";
 import {
   ATTRIBUTES,
+  STORAGE_KEY,
   type Attribute,
   type Enemy,
   type Item,
@@ -68,7 +69,7 @@ function PlayPage() {
 
   useEffect(() => {
     const syncFromStorage = (e: StorageEvent) => {
-      if (e.key === null || e.key === "story:current") {
+      if (e.key === null || e.key === STORAGE_KEY) {
         storyStore.reload();
       }
     };
