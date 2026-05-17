@@ -19,7 +19,7 @@ import {
   type StoryFile,
 } from "@/lib/story-types";
 import { Link } from "@tanstack/react-router";
-import { Download, Upload, ZoomIn, ZoomOut, Maximize, Play } from "lucide-react";
+import { Download, Upload, ZoomIn, ZoomOut, Maximize, Play, Save } from "lucide-react";
 import { toast } from "sonner";
 
 function nodeHtml(id: number | string, data: NodeData, isStart: boolean): string {
@@ -226,6 +226,11 @@ export function StoryEditor() {
     reader.readAsText(file);
   }
 
+  function saveStory() {
+    storyStore.flush();
+    toast.success("Historia guardada");
+  }
+
   return (
     <div className="flex h-screen w-full flex-col bg-background">
       <header className="flex items-center justify-between border-b bg-card px-4 py-2">
@@ -236,6 +241,9 @@ export function StoryEditor() {
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={saveStory}>
+            <Save className="h-3 w-3" /> Guardar
+          </Button>
           <Button size="sm" asChild>
             <Link to="/play" target="_blank" onClick={() => storyStore.flush()}>
               <Play className="h-3 w-3" /> Probar
