@@ -1,94 +1,77 @@
 
-# Editor de historias guiadas (panel admin)
+# Autenticación y persistencia multiusuario en Supabase
 
-Primera fase: solo el panel de administrador para diseñar la historia mediante un canvas de workflow con Drawflow. Sin backend, todo en localStorage. Una única historia. Reglas D20 simplificadas (definidas para que los nodos sepan qué configurar, aunque el modo jugador llegará en una fase posterior).
+Activar Lovable Cloud y mover todos los datos del editor (historias, items, enemigos) al backend, con login por email/contraseña, biblioteca personal de items/enemigos, publicación de historias y valoraciones 1–5.
 
-## Alcance de esta fase
+## 1. Backend (Lovable Cloud)
 
-Incluye:
-- Panel admin con canvas Drawflow y paleta lateral de nodos arrastrables.
-- Tres tipos de nodo: Situación, Combate, Fin de partida.
-- Edición de propiedades de cada nodo en un panel lateral derecho.
-- Gestión de enemigos (catálogo reutilizable) para nodos de Combate.
-- Configuración global de la historia (título, atributos iniciales del jugador, vida inicial).
-- Guardado/carga automática en localStorage + import/export JSON.
-- Marcar un nodo como "inicio" de la historia.
+Activar Lovable Cloud. Habilitar Auth con email/contraseña (sin confirmación de email para facilitar pruebas; activable después).
 
-No incluye (fase posterior):
-- Modo jugador, tiradas en vivo, sistema de combate jugable, autenticación, multi-historia.
+### Esquema
 
-## Reglas D20 (sólo para configurar nodos ahora)
+- `profiles` — `id (uuid, FK auth.users, PK)`, `display_name text`, `avatar_url text`, `created_at`. Trigger `on_auth_user_created` inserta fila automáticamente.
+- `items` — `id uuid PK`, `owner_id uuid (auth.users)`, `name`, `type`, `description`, `modifiers jsonb`, `hp_modifier int`, `consumable bool`, `image text`, `created_at`.
+- `enemies` — `id uuid PK`, `owner_id`, `name`, `hp`, `strength`, `defense`, `damage`, `flee_dc`, `image`, `created_at`.
+- `stories` — `id uuid PK`, `owner_id`, `title`, `meta jsonb` (initialHp, atributos, inventario inicial, startNodeId), `nodes jsonb`, `drawflow jsonb`, `enemy_ids uuid[]`, `item_ids uuid[]` (los referenciados desde nodos), `is_published bool default false`, `published_at`, `updated_at`.
+- `story_ratings` — `story_id`, `user_id`, `rating int 1..5`, `created_at`. PK compuesta `(story_id, user_id)`. Vista materializada o columnas calculadas en `stories` actualizadas por trigger para `avg_rating` y `rating_count`.
 
-- Atributos: Fuerza, Agilidad, Carisma, Inteligencia (rango 1–10, modificador = atributo − 5).
-- Vida (HP): valor entero, configurable en la historia.
-- Tirada de chequeo: 1d20 + modificador del atributo elegido vs Dificultad (DC, 5–25).
-- Combate por turnos: ataque = 1d20 + Fuerza vs Defensa enemigo; daño = 1d6 + modificador. Huida = 1d20 + Agilidad vs DC del enemigo.
+### RLS
 
-## Tipos de nodo y campos
+- `profiles`: select público (para mostrar autor); update solo propio.
+- `items`, `enemies`: select/insert/update/delete solo `owner_id = auth.uid()`. Además select público cuando se accede vía una historia publicada (se resuelve sirviendo los items/enemigos embebidos en la respuesta del runtime de juego, ver §3).
+- `stories`: owner CRUD completo; select público cuando `is_published = true`.
+- `story_ratings`: select público; insert/update/delete solo del propio `user_id`; check `rating between 1 and 5`. Trigger recalcula agregados en `stories`.
 
-- Situación
-  - Texto descriptivo.
-  - Imagen opcional (URL).
-  - ¿Requiere tirada? (sí/no). Si sí: atributo (Fuerza/Agilidad/Carisma/Inteligencia) + DC.
-  - Lista de Opciones (mín. 1). Cada opción tiene: etiqueta + un puerto de salida que enlaza al siguiente nodo. Si hay tirada, las opciones se etiquetan también como “éxito” / “fallo” (2 salidas fijas) en lugar de lista libre — el admin elige el modo al crear.
+## 2. Cambios en la app
 
-- Combate
-  - Selector de enemigo del catálogo (nombre, HP, Fuerza, Defensa, daño, DC de huida).
-  - Texto introductorio.
-  - 3 salidas fijas: Victoria, Derrota, Huida.
+### Rutas nuevas
 
-- Fin de partida
-  - Texto del desenlace.
-  - Tipo: victoria / derrota / neutro (sólo cosmético).
-  - Sin salidas.
+- `/login`, `/signup`, `/account` (editar nombre/avatar/logout).
+- `/_authenticated.tsx` layout con `beforeLoad` redirige a `/login` si no hay sesión.
+- `/admin` y `/admin/stories/$id` pasan bajo `_authenticated` (lista de historias del usuario + editor por id).
+- `/play/$id` público: carga historia publicada por id.
+- `/explore`: catálogo público de historias publicadas con búsqueda y media de valoración.
+- `/` landing actualizada con CTA login/registro y enlace a explorar.
 
-## Layout del panel admin
+### Editor (admin)
 
-```text
-+-------------------------------------------------------------+
-| Header: título historia · Guardar · Exportar · Importar     |
-+----------+--------------------------------------+-----------+
-| Paleta   | Canvas Drawflow                       | Inspector|
-| nodos    | (zoom, pan, conexiones)               | del nodo |
-| + tabs:  |                                       | seleccion|
-| Enemigos |                                       | ado      |
-| Ajustes  |                                       |          |
-+----------+--------------------------------------+-----------+
-```
+- Selector de historia activa o creación de nueva (ya no historia única).
+- `ItemManager` y `EnemyManager` operan sobre la biblioteca global del usuario (Supabase) en vez de localStorage. El selector dentro de nodos lista todos los items/enemigos del usuario.
+- Botón "Publicar / Despublicar" en el editor.
+- Al guardar, se recogen los `itemId`/`enemyId` referenciados por los nodos y se almacenan en `item_ids`/`enemy_ids` para servir el snapshot al jugar.
 
-- Paleta izquierda: 3 cards arrastrables (Situación, Combate, Fin) + pestañas para Enemigos y Ajustes de historia.
-- Canvas: Drawflow ocupa el centro, fondo cuadriculado, controles de zoom.
-- Inspector derecho: aparece al seleccionar un nodo; edita sus campos. Cambios se reflejan en la caja del canvas (título + resumen).
+### Play mode
 
-## Persistencia
+- `/play/$id` carga la historia + items + enemigos referenciados en una sola query (server function con `supabaseAdmin` filtrando por `is_published`).
+- Bajo la ficha del personaje, widget de valoración 1–5 estrellas (solo para usuarios autenticados; muestra media siempre).
 
-- `localStorage` claves:
-  - `story:current` → JSON con `{ meta, attributes, hp, enemies[], drawflow }` (drawflow se serializa con `editor.export()`).
-  - Autosave con debounce al editar.
-- Botones Exportar (descarga JSON) e Importar (carga JSON).
+### Estado
 
-## Detalles técnicos
+- `story-store.ts` deja de ser singleton localStorage. Se reescribe como hook por historia: `useStoryEditor(storyId)` con TanStack Query (`getStory`, `updateStory` con debounce). Se mantienen los tipos en `story-types.ts`.
+- Migración: se descarta el contenido de localStorage al primer login (se borra `story:current`).
 
-- Dependencia: `bun add drawflow` + tipos comunitarios `@types/drawflow` (si no, declaración manual en `src/types/drawflow.d.ts`).
-- Drawflow requiere su CSS: importarlo en el componente del editor.
-- TanStack Start: ruta única `src/routes/admin.tsx` (editor) y `src/routes/index.tsx` redirige o muestra landing simple con enlace a `/admin`.
-- Componentes:
-  - `src/components/admin/StoryEditor.tsx` (orquesta Drawflow + estado).
-  - `src/components/admin/NodePalette.tsx`.
-  - `src/components/admin/NodeInspector.tsx`.
-  - `src/components/admin/EnemyManager.tsx`.
-  - `src/components/admin/StorySettings.tsx`.
-- Estado: store ligero (Zustand o `useState` + context) con la lista de nodos por id y la metadata extendida que Drawflow no cubre nativamente.
-- Drawflow se inicializa en `useEffect` sobre un `ref`; los nodos se registran como HTML simple con `data-node-id`. La info rica (texto, opciones, enemigo) vive en nuestro store, indexada por id de Drawflow.
-- Conexiones: cada salida es un puerto Drawflow; el nº de puertos de salida se actualiza al cambiar opciones (Situación) o queda fijo (Combate=3, Fin=0).
-- Validaciones suaves: avisar si hay nodos sin conectar, si no hay nodo de inicio, o si una salida queda vacía.
-- Diseño: usar tokens semánticos de `src/styles.css` y componentes shadcn (Button, Card, Tabs, Input, Textarea, Select, Dialog).
+## 3. Server functions
 
-## Criterios de aceptación
+- `src/lib/stories.functions.ts`: `listMyStories`, `getStoryForEdit`, `createStory`, `updateStory`, `deleteStory`, `publishStory`, `unpublishStory`, `getPublishedStory` (público, incluye items/enemigos embebidos), `listPublishedStories`.
+- `src/lib/library.functions.ts`: CRUD `items` y `enemies` del usuario actual (middleware `requireSupabaseAuth`).
+- `src/lib/ratings.functions.ts`: `rateStory({storyId, rating})`, `getMyRating(storyId)`.
 
-- Puedo arrastrar los 3 tipos de nodo desde la paleta al canvas y conectarlos.
-- Puedo editar cada nodo en el inspector y los cambios se guardan automáticamente.
-- Puedo crear/editar/borrar enemigos y asignarlos en nodos de Combate.
-- Puedo recargar la página y la historia sigue ahí.
-- Puedo exportar la historia a JSON y reimportarla.
-- Puedo marcar un nodo como inicio.
+## 4. Pasos de implementación
+
+1. Activar Lovable Cloud y configurar auth email/password.
+2. Crear esquema + RLS + triggers de profile y agregados de rating.
+3. Generar clientes Supabase y middleware de auth.
+4. Crear `/login`, `/signup`, `/account` y layout `_authenticated`.
+5. Crear server functions de stories, library y ratings.
+6. Refactor de `story-store` → hooks con TanStack Query.
+7. Adaptar `StoryEditor`, `ItemManager`, `EnemyManager`, `NodeInspector` al nuevo modelo.
+8. Lista de historias `/admin`, edición `/admin/stories/$id`, publicación.
+9. `/play/$id` y `/explore` con valoraciones.
+10. Pulir landing y navegación con sesión.
+
+## Notas técnicas
+
+- Drawflow se serializa tal cual en `drawflow jsonb`.
+- Avatar se guarda como URL (storage de Supabase opcional en una segunda iteración; primera versión acepta URL en el formulario de cuenta).
+- Sin confirmación de email para acelerar pruebas (configurable después).
+- Sin migración desde localStorage: al loguearse por primera vez se limpia.
