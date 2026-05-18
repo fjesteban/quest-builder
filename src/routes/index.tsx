@@ -8,7 +8,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Crea historias interactivas tipo elige-tu-aventura con tiradas D20, combate y atributos.",
+          "Crea y comparte historias interactivas tipo elige-tu-aventura con tiradas D20, combate y atributos.",
       },
     ],
   }),
@@ -24,16 +24,21 @@ function Index() {
           D20 · Elige tu aventura
         </span>
         <h1 className="mt-6 text-balance text-5xl font-bold tracking-tight text-foreground sm:text-6xl">
-          Diseña tus historias guiadas con dados
+          Diseña, publica y juega aventuras
         </h1>
         <p className="mt-4 text-balance text-base text-muted-foreground sm:text-lg">
-          Construye tramas interactivas en un canvas visual: situaciones,
-          combates y finales conectados con flujos. Atributos, vida y tiradas
-          1d20 al estilo de los juegos de rol clásicos.
+          Crea historias interactivas en un canvas visual. Comparte tus aventuras
+          con la comunidad y juega las creadas por otros.
         </p>
-        <div className="mt-8 flex justify-center gap-3">
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Button asChild size="lg">
-            <Link to="/admin">Abrir el editor</Link>
+            <Link to="/admin">Crear aventuras</Link>
+          </Button>
+          <Button asChild size="lg" variant="outline">
+            <Link to="/explore">Explorar publicadas</Link>
+          </Button>
+          <Button asChild size="lg" variant="ghost">
+            <Link to="/login">Iniciar sesión</Link>
           </Button>
         </div>
       </div>

@@ -19,6 +19,12 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { storyStore, useStory } from "@/lib/story-store";
+import { useAuth } from "@/lib/auth";
+import {
+  createItemRow,
+  deleteItemRow,
+  updateItemRow,
+} from "@/lib/library-api";
 import {
   ATTRIBUTES,
   ITEM_TYPES,
@@ -28,18 +34,7 @@ import {
 } from "@/lib/story-types";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { ImageField } from "./ImageField";
-
-function makeItem(type: ItemType): Item {
-  return {
-    id: crypto.randomUUID(),
-    name: "Nuevo objeto",
-    type,
-    description: "",
-    modifiers: {},
-    hpModifier: 0,
-    consumable: type === "potion" || type === "consumable",
-  };
-}
+import { toast } from "sonner";
 
 function itemStatsLine(it: Item): string {
   const parts: string[] = [];
@@ -53,9 +48,42 @@ function itemStatsLine(it: Item): string {
 
 export function ItemManager() {
   const { items } = useStory();
+  const { user } = useAuth();
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const editing = items.find((i) => i.id === editingId) ?? null;
+
+  async function patch(id: string, p: Partial<Item>) {
+    storyStore.updateItemLocal(id, p);
+    try {
+      await updateItemRow(id, p);
+    } catch (err) {
+      console.error(err);
+      toast.error("Error al guardar");
+    }
+  }
+
+  async function add(type: ItemType) {
+    if (!user) return;
+    try {
+      const it = await createItemRow(user.id, type);
+      storyStore.addItemLocal(it);
+      setEditingId(it.id);
+    } catch (err) {
+      console.error(err);
+      toast.error("No se pudo crear el objeto");
+    }
+  }
+
+  async function remove(id: string) {
+    storyStore.removeItemLocal(id);
+    try {
+      await deleteItemRow(id);
+    } catch (err) {
+      console.error(err);
+      toast.error("Error al borrar");
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4 p-3">
@@ -72,11 +100,7 @@ export function ItemManager() {
                 size="sm"
                 variant="ghost"
                 className="h-6 px-2 text-xs"
-                onClick={() => {
-                  const it = makeItem(cat.value);
-                  storyStore.addItem(it);
-                  setEditingId(it.id);
-                }}
+                onClick={() => add(cat.value)}
               >
                 <Plus className="h-3 w-3" /> Añadir
               </Button>
@@ -87,17 +111,10 @@ export function ItemManager() {
             ) : (
               <div className="grid grid-cols-2 gap-2">
                 {list.map((it) => (
-                  <div
-                    key={it.id}
-                    className="flex flex-col rounded-md border bg-card p-2 text-xs"
-                  >
+                  <div key={it.id} className="flex flex-col rounded-md border bg-card p-2 text-xs">
                     <div className="mb-1 aspect-square w-full overflow-hidden rounded bg-muted/40">
                       {it.image ? (
-                        <img
-                          src={it.image}
-                          alt={it.name}
-                          className="h-full w-full object-cover"
-                        />
+                        <img src={it.image} alt={it.name} className="h-full w-full object-cover" />
                       ) : (
                         <div className="grid h-full w-full place-items-center text-[10px] text-muted-foreground">
                           sin imagen
@@ -123,7 +140,7 @@ export function ItemManager() {
                         size="sm"
                         variant="ghost"
                         className="h-6 px-2 text-[11px] text-destructive hover:text-destructive"
-                        onClick={() => storyStore.removeItem(it.id)}
+                        onClick={() => remove(it.id)}
                       >
                         <Trash2 className="h-3 w-3" />
                       </Button>
@@ -141,7 +158,7 @@ export function ItemManager() {
           <DialogHeader>
             <DialogTitle>Editar objeto</DialogTitle>
           </DialogHeader>
-          {editing && <ItemEditForm item={editing} />}
+          {editing && <ItemEditForm item={editing} onPatch={patch} />}
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditingId(null)}>
               Cerrar
@@ -153,28 +170,28 @@ export function ItemManager() {
   );
 }
 
-function ItemEditForm({ item: it }: { item: Item }) {
+function ItemEditForm({
+  item: it,
+  onPatch,
+}: {
+  item: Item;
+  onPatch: (id: string, p: Partial<Item>) => void;
+}) {
   return (
     <div className="flex flex-col gap-3">
       <div>
         <Label className="text-xs">Nombre</Label>
-        <Input
-          value={it.name}
-          onChange={(e) => storyStore.updateItem(it.id, { name: e.target.value })}
-        />
+        <Input value={it.name} onChange={(e) => onPatch(it.id, { name: e.target.value })} />
       </div>
 
-      <ImageField
-        value={it.image}
-        onChange={(image) => storyStore.updateItem(it.id, { image })}
-      />
+      <ImageField value={it.image} onChange={(image) => onPatch(it.id, { image })} />
 
       <div className="grid grid-cols-2 gap-2">
         <div>
           <Label className="text-xs">Categoría</Label>
           <Select
             value={it.type}
-            onValueChange={(v) => storyStore.updateItem(it.id, { type: v as ItemType })}
+            onValueChange={(v) => onPatch(it.id, { type: v as ItemType })}
           >
             <SelectTrigger>
               <SelectValue />
@@ -193,9 +210,7 @@ function ItemEditForm({ item: it }: { item: Item }) {
           <Input
             type="number"
             value={it.hpModifier}
-            onChange={(e) =>
-              storyStore.updateItem(it.id, { hpModifier: Number(e.target.value) })
-            }
+            onChange={(e) => onPatch(it.id, { hpModifier: Number(e.target.value) })}
           />
         </div>
       </div>
@@ -204,7 +219,7 @@ function ItemEditForm({ item: it }: { item: Item }) {
         <Label className="text-xs">Descripción</Label>
         <Textarea
           value={it.description}
-          onChange={(e) => storyStore.updateItem(it.id, { description: e.target.value })}
+          onChange={(e) => onPatch(it.id, { description: e.target.value })}
           rows={3}
         />
       </div>
@@ -223,7 +238,7 @@ function ItemEditForm({ item: it }: { item: Item }) {
                   const mods = { ...it.modifiers };
                   if (val === 0) delete mods[a.value as Attribute];
                   else mods[a.value as Attribute] = val;
-                  storyStore.updateItem(it.id, { modifiers: mods });
+                  onPatch(it.id, { modifiers: mods });
                 }}
               />
             </div>
@@ -235,7 +250,7 @@ function ItemEditForm({ item: it }: { item: Item }) {
         <Label className="text-xs">Consumible (se gasta al usar)</Label>
         <Switch
           checked={it.consumable}
-          onCheckedChange={(v) => storyStore.updateItem(it.id, { consumable: v })}
+          onCheckedChange={(v) => onPatch(it.id, { consumable: v })}
         />
       </div>
     </div>

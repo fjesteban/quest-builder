@@ -1,18 +1,19 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { storyStore, useStory } from "@/lib/story-store";
+import { Toaster } from "@/components/ui/sonner";
+import { getPublishedStory, getMyRating, rateStory, type StoryRow } from "@/lib/stories-api";
 import {
   ATTRIBUTES,
-  STORAGE_KEY,
   type Attribute,
   type Enemy,
   type Item,
   type NodeData,
+  type StoryMeta,
 } from "@/lib/story-types";
 import {
   STANCES,
@@ -21,10 +22,11 @@ import {
   getTargetNodeId,
   rollD20,
 } from "@/lib/story-runtime";
-import { ArrowLeft, Heart, Swords, Dices } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { ArrowLeft, Heart, Dices, Star } from "lucide-react";
+import { toast } from "sonner";
 
-export const Route = createFileRoute("/play")({
-  head: () => ({ meta: [{ title: "Probar historia — Aventura D20" }] }),
+export const Route = createFileRoute("/play/$storyId")({
   component: PlayPage,
 });
 
@@ -43,57 +45,63 @@ interface CombatState {
 }
 
 type Phase =
+  | { kind: "loading" }
   | { kind: "idle" }
   | { kind: "node"; nodeId: string }
   | { kind: "combat"; nodeId: string; combat: CombatState }
   | { kind: "ended" };
 
 function PlayPage() {
-  const story = useStory();
+  const { storyId } = useParams({ from: "/play/$storyId" });
+  const { user } = useAuth();
+  const [story, setStory] = useState<StoryRow | null>(null);
   const [player, setPlayer] = useState<PlayerState | null>(null);
-  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [log, setLog] = useState<string[]>([]);
+  const [myRating, setMyRating] = useState<number | null>(null);
 
-  const itemsById = useMemo(
-    () => new Map(story.items.map((i) => [i.id, i])),
-    [story.items],
-  );
+  useEffect(() => {
+    getPublishedStory(storyId)
+      .then((s) => {
+        setStory(s);
+        setPhase({ kind: "idle" });
+      })
+      .catch((e) => {
+        console.error(e);
+        toast.error("Historia no disponible");
+      });
+  }, [storyId]);
+
+  useEffect(() => {
+    if (user) getMyRating(storyId, user.id).then(setMyRating);
+  }, [user, storyId]);
+
+  const meta = (story?.meta ?? {}) as StoryMeta & { snapshot?: { items: Item[]; enemies: Enemy[] } };
+  const snapshot = meta.snapshot ?? { items: [], enemies: [] };
+  const nodes = (story?.nodes ?? {}) as Record<string, NodeData>;
+
+  const itemsById = useMemo(() => new Map(snapshot.items.map((i) => [i.id, i])), [snapshot.items]);
   const enemiesById = useMemo(
-    () => new Map(story.enemies.map((e) => [e.id, e])),
-    [story.enemies],
+    () => new Map(snapshot.enemies.map((e) => [e.id, e])),
+    [snapshot.enemies],
   );
-
-  useEffect(() => {
-    storyStore.reload();
-  }, []);
-
-  useEffect(() => {
-    const syncFromStorage = (e: StorageEvent) => {
-      if (e.key === null || e.key === STORAGE_KEY) {
-        storyStore.reload();
-      }
-    };
-    window.addEventListener("storage", syncFromStorage);
-    return () => window.removeEventListener("storage", syncFromStorage);
-  }, []);
 
   function pushLog(line: string) {
     setLog((l) => [...l, line]);
   }
 
   function start() {
-    const startId = story.meta.startNodeId;
-    if (startId == null) return;
+    if (!story || meta.startNodeId == null) return;
     const initial: PlayerState = {
-      hp: story.meta.initialHp,
-      maxHp: story.meta.initialHp,
-      attrs: { ...story.meta.initialAttributes },
-      inventory: story.meta.initialInventory.map((e) => ({ ...e })),
+      hp: meta.initialHp,
+      maxHp: meta.initialHp,
+      attrs: { ...meta.initialAttributes },
+      inventory: meta.initialInventory.map((e) => ({ ...e })),
       knownPhrases: new Set(),
     };
     setPlayer(initial);
-    setLog([`Empieza la aventura: ${story.meta.title}`]);
-    goToNode(String(startId), initial);
+    setLog([`Empieza la aventura: ${story.title}`]);
+    goToNode(String(meta.startNodeId), initial);
   }
 
   function reset() {
@@ -115,13 +123,12 @@ function PlayPage() {
   }
 
   function goToNode(nodeId: string, p: PlayerState) {
-    const node = story.nodes[nodeId];
+    const node = nodes[nodeId];
     if (!node) {
-      pushLog("El camino se desvanece... (nodo no encontrado)");
+      pushLog("El camino se desvanece...");
       setPhase({ kind: "ended" });
       return;
     }
-    // Auto-pasar nodos de evento
     if (node.kind === "event") {
       if (node.phrase.trim()) {
         const phrase = node.phrase.trim();
@@ -129,13 +136,13 @@ function PlayPage() {
           const next = { ...p, knownPhrases: new Set([...p.knownPhrases, phrase]) };
           setPlayer(next);
           pushLog(`📜 Has aprendido: "${phrase}"`);
-          const target = getTargetNodeId(story.drawflow, nodeId, 0);
+          const target = getTargetNodeId(story?.drawflow, nodeId, 0);
           if (target) goToNode(target, next);
           else setPhase({ kind: "ended" });
           return;
         }
       }
-      const target = getTargetNodeId(story.drawflow, nodeId, 0);
+      const target = getTargetNodeId(story?.drawflow, nodeId, 0);
       if (target) goToNode(target, p);
       else setPhase({ kind: "ended" });
       return;
@@ -143,8 +150,7 @@ function PlayPage() {
     if (node.kind === "combat") {
       const enemy = node.enemyId ? enemiesById.get(node.enemyId) : null;
       if (!enemy) {
-        pushLog("Combate sin enemigo definido, se omite.");
-        const next = getTargetNodeId(story.drawflow, nodeId, 0);
+        const next = getTargetNodeId(story?.drawflow, nodeId, 0);
         if (next) goToNode(next, p);
         else setPhase({ kind: "ended" });
         return;
@@ -163,9 +169,8 @@ function PlayPage() {
   function choose(nodeId: string, outputIndex: number, label: string) {
     if (!player) return;
     pushLog(`→ ${label}`);
-    const target = getTargetNodeId(story.drawflow, nodeId, outputIndex);
+    const target = getTargetNodeId(story?.drawflow, nodeId, outputIndex);
     if (!target) {
-      pushLog("(esta salida no lleva a ningún sitio)");
       setPhase({ kind: "ended" });
       return;
     }
@@ -173,23 +178,15 @@ function PlayPage() {
   }
 
   function resolveSituationRoll(node: NodeData & { kind: "situation"; mode: "roll" }) {
-    if (!player) return;
+    if (!player || phase.kind !== "node") return;
     const attrs = effectiveAttrs(player);
     const roll = rollD20();
     const total = roll + (attrs[node.attribute] ?? 0);
     const success = total >= node.dc;
     pushLog(
-      `🎲 Tirada ${node.attribute}: d20(${roll}) + ${attrs[node.attribute]} = ${total} vs DC ${node.dc} → ${success ? "Éxito" : "Fallo"}`,
+      `🎲 ${node.attribute}: d20(${roll}) + ${attrs[node.attribute]} = ${total} vs DC ${node.dc} → ${success ? "Éxito" : "Fallo"}`,
     );
-    choose(
-      phaseNodeId() ?? "",
-      success ? 0 : 1,
-      success ? "Éxito" : "Fallo",
-    );
-  }
-
-  function phaseNodeId(): string | null {
-    return phase.kind === "node" || phase.kind === "combat" ? phase.nodeId : null;
+    choose(phase.nodeId, success ? 0 : 1, success ? "Éxito" : "Fallo");
   }
 
   function combatRound(stance: Stance, action: "attack" | "flee") {
@@ -203,27 +200,27 @@ function PlayPage() {
       const roll = rollD20();
       const total = roll + attrs.agilidad;
       const ok = total >= enemy.fleeDC;
-      pushLog(`🏃 Huida: d20(${roll}) + agi(${attrs.agilidad}) = ${total} vs DC ${enemy.fleeDC} → ${ok ? "Huyes" : "No escapas"}`);
+      pushLog(
+        `🏃 Huida: d20(${roll}) + agi(${attrs.agilidad}) = ${total} vs DC ${enemy.fleeDC} → ${ok ? "Huyes" : "No escapas"}`,
+      );
       if (ok) {
         finishCombat(phase.nodeId, 2, "Huida");
         return;
       }
-      // El enemigo ataca al fallar la huida
-      enemyAttack(enemy, attrs, st, 0);
+      enemyAttack(enemy, attrs, st, phase.combat.enemyHp);
       return;
     }
 
-    // Ataque del jugador
     const atkRoll = rollD20();
     const atkTotal = atkRoll + attrs.fuerza + st.atk;
     const dc = 10 + enemy.defense;
     const hit = atkTotal >= dc;
     pushLog(
-      `🗡️ [${st.label}] Ataque: d20(${atkRoll}) + fue(${attrs.fuerza}) ${st.atk >= 0 ? "+" : ""}${st.atk} = ${atkTotal} vs ${dc} → ${hit ? `IMPACTO (${attrs.fuerza} daño)` : "FALLO"}`,
+      `🗡️ [${st.label}] d20(${atkRoll}) + fue(${attrs.fuerza}) ${st.atk >= 0 ? "+" : ""}${st.atk} = ${atkTotal} vs ${dc} → ${hit ? `IMPACTO (${attrs.fuerza} daño)` : "FALLO"}`,
     );
     const newEnemyHp = hit ? phase.combat.enemyHp - Math.max(1, attrs.fuerza) : phase.combat.enemyHp;
     if (newEnemyHp <= 0) {
-      pushLog(`💀 ${enemy.name} cae derrotado`);
+      pushLog(`💀 ${enemy.name} cae`);
       finishCombat(phase.nodeId, 0, "Victoria");
       return;
     }
@@ -242,33 +239,26 @@ function PlayPage() {
     const dc = 10 + attrs.agilidad + st.def;
     const hit = total >= dc;
     pushLog(
-      `👹 ${enemy.name} ataca: d20(${roll}) + ${enemy.strength} = ${total} vs def(${dc}) → ${hit ? `IMPACTO (${enemy.damage} daño)` : "FALLO"}`,
+      `👹 ${enemy.name}: d20(${roll}) + ${enemy.strength} = ${total} vs ${dc} → ${hit ? `IMPACTO (${enemy.damage})` : "FALLO"}`,
     );
     const newHp = hit ? player.hp - enemy.damage : player.hp;
     const nextPlayer = { ...player, hp: newHp };
     setPlayer(nextPlayer);
     if (newHp <= 0) {
-      pushLog("☠️ Has caído en combate");
+      pushLog("☠️ Has caído");
       finishCombat(phase.nodeId, 1, "Derrota");
       return;
     }
-    if (nextEnemyHp !== phase.combat.enemyHp) {
-      setPhase({
-        ...phase,
-        combat: { ...phase.combat, enemyHp: nextEnemyHp, round: phase.combat.round + 1 },
-      });
-    } else {
-      setPhase({
-        ...phase,
-        combat: { ...phase.combat, round: phase.combat.round + 1 },
-      });
-    }
+    setPhase({
+      ...phase,
+      combat: { ...phase.combat, enemyHp: nextEnemyHp, round: phase.combat.round + 1 },
+    });
   }
 
   function finishCombat(nodeId: string, outputIndex: number, label: string) {
     if (!player) return;
     pushLog(`→ ${label}`);
-    const target = getTargetNodeId(story.drawflow, nodeId, outputIndex);
+    const target = getTargetNodeId(story?.drawflow, nodeId, outputIndex);
     if (!target) {
       setPhase({ kind: "ended" });
       return;
@@ -279,37 +269,33 @@ function PlayPage() {
   function pickTreasure(node: NodeData & { kind: "treasure" }) {
     if (!player) return;
     const valid = node.pool.filter((p) => p.itemId);
-    if (valid.length === 0) {
-      pushLog("El cofre está vacío.");
-    } else {
+    if (valid.length > 0) {
       const pick = valid[Math.floor(Math.random() * valid.length)];
       const it = itemsById.get(pick.itemId!);
       if (it) {
         const inv = [...player.inventory];
-        const existing = inv.find((e) => e.itemId === it.id);
-        if (existing) existing.quantity += pick.quantity;
+        const ex = inv.find((e) => e.itemId === it.id);
+        if (ex) ex.quantity += pick.quantity;
         else inv.push({ itemId: it.id, quantity: pick.quantity });
         const nextHp = Math.min(player.maxHp, player.hp + (it.hpModifier || 0));
         const next = { ...player, inventory: inv, hp: nextHp };
         setPlayer(next);
         pushLog(`🎁 Encuentras: ${it.name} x${pick.quantity}`);
-        const target = getTargetNodeId(story.drawflow, phase.kind === "node" ? phase.nodeId : "", 0);
+        const target = getTargetNodeId(story?.drawflow, phase.kind === "node" ? phase.nodeId : "", 0);
         if (target) goToNode(target, next);
         else setPhase({ kind: "ended" });
         return;
       }
     }
-    const target = getTargetNodeId(story.drawflow, phase.kind === "node" ? phase.nodeId : "", 0);
+    const target = getTargetNodeId(story?.drawflow, phase.kind === "node" ? phase.nodeId : "", 0);
     if (target) goToNode(target, player);
     else setPhase({ kind: "ended" });
   }
 
-  // Auto-trigger treasure
   useEffect(() => {
     if (phase.kind === "node" && player) {
-      const node = story.nodes[phase.nodeId];
+      const node = nodes[phase.nodeId];
       if (node?.kind === "treasure") {
-        // Pequeño delay para mostrar el texto
         const t = setTimeout(() => pickTreasure(node), 50);
         return () => clearTimeout(t);
       }
@@ -317,29 +303,47 @@ function PlayPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase.kind === "node" ? phase.nodeId : null]);
 
+  async function submitRating(r: number) {
+    if (!user) {
+      toast.error("Inicia sesión para valorar");
+      return;
+    }
+    try {
+      await rateStory(storyId, user.id, r);
+      setMyRating(r);
+      toast.success("Valoración guardada");
+    } catch (e) {
+      console.error(e);
+      toast.error("Error al valorar");
+    }
+  }
+
   const currentNode: NodeData | null =
-    phase.kind === "node" || phase.kind === "combat"
-      ? story.nodes[phase.nodeId] ?? null
-      : null;
+    phase.kind === "node" || phase.kind === "combat" ? nodes[phase.nodeId] ?? null : null;
+
+  if (phase.kind === "loading") return <div className="p-8">Cargando…</div>;
+  if (!story) return <div className="p-8">Historia no disponible.</div>;
+
+  const avgRating =
+    story.rating_count > 0 ? (story.rating_sum / story.rating_count).toFixed(1) : "—";
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <header className="flex items-center justify-between border-b bg-card px-4 py-2">
         <div className="flex items-center gap-2">
           <Button asChild size="sm" variant="ghost">
-            <Link to="/admin">
-              <ArrowLeft className="h-3 w-3" /> Volver al editor
+            <Link to="/explore">
+              <ArrowLeft className="h-3 w-3" /> Explorar
             </Link>
           </Button>
-          <h1 className="text-base font-semibold">Modo prueba · {story.meta.title}</h1>
+          <h1 className="text-base font-semibold">{story.title}</h1>
+          <Badge variant="secondary">⭐ {avgRating}</Badge>
         </div>
-        <div className="flex gap-2">
-          {phase.kind !== "idle" && (
-            <Button size="sm" variant="outline" onClick={reset}>
-              Reiniciar
-            </Button>
-          )}
-        </div>
+        {phase.kind !== "idle" && (
+          <Button size="sm" variant="outline" onClick={reset}>
+            Reiniciar
+          </Button>
+        )}
       </header>
 
       <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-4 p-4 md:grid-cols-[1fr_22rem]">
@@ -348,12 +352,11 @@ function PlayPage() {
             <Card className="p-6">
               <h2 className="text-xl font-semibold">Listo para jugar</h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                Vas a recorrer la historia como un jugador. Tu personaje empieza
-                con {story.meta.initialHp} HP.
+                Tu personaje empieza con {meta.initialHp} HP.
               </p>
-              {story.meta.startNodeId == null ? (
+              {meta.startNodeId == null ? (
                 <p className="mt-4 text-sm text-destructive">
-                  Define un nodo de inicio (★) en el editor antes de probar.
+                  Esta historia no tiene nodo de inicio definido.
                 </p>
               ) : (
                 <Button className="mt-4" onClick={start}>
@@ -387,20 +390,21 @@ function PlayPage() {
                 <h2 className="text-xl font-semibold">{currentNode.title}</h2>
               </div>
               {currentNode.text && (
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
-                  {currentNode.text}
-                </p>
+                <p className="whitespace-pre-wrap text-sm leading-relaxed">{currentNode.text}</p>
               )}
 
               {currentNode.kind === "situation" && currentNode.mode === "choices" && (
                 <div className="flex flex-col gap-2">
                   {currentNode.options.map((opt, i) => {
-                    const targetId = getTargetNodeId(story.drawflow, phase.kind === "node" ? phase.nodeId : "", i);
-                    const targetNode = targetId ? story.nodes[targetId] : null;
-                    const resolved = targetNode
-                      ? followThrough(story.drawflow, story.nodes, targetId)
+                    const targetId = getTargetNodeId(
+                      story.drawflow,
+                      phase.kind === "node" ? phase.nodeId : "",
+                      i,
+                    );
+                    const resolved = targetId
+                      ? followThrough(story.drawflow, nodes, targetId)
                       : null;
-                    const resolvedNode = resolved ? story.nodes[resolved] : null;
+                    const resolvedNode = resolved ? nodes[resolved] : null;
                     const gate = (resolvedNode as { requiredEventPhrase?: string | null } | null)
                       ?.requiredEventPhrase;
                     const blocked = !!gate && !player.knownPhrases.has(gate);
@@ -425,14 +429,10 @@ function PlayPage() {
               )}
 
               {currentNode.kind === "situation" && currentNode.mode === "roll" && (
-                <div className="flex flex-col gap-2">
-                  <p className="text-sm text-muted-foreground">
-                    Tirada de <b>{currentNode.attribute}</b> · DC {currentNode.dc}
-                  </p>
-                  <Button onClick={() => resolveSituationRoll(currentNode)}>
-                    <Dices className="h-4 w-4" /> Tirar d20
-                  </Button>
-                </div>
+                <Button onClick={() => resolveSituationRoll(currentNode)}>
+                  <Dices className="h-4 w-4" /> Tirar d20 ({currentNode.attribute} · DC{" "}
+                  {currentNode.dc})
+                </Button>
               )}
 
               {currentNode.kind === "combat" && phase.kind === "combat" && (
@@ -448,6 +448,35 @@ function PlayPage() {
                 <div className="mt-2 rounded-md border bg-muted/40 p-3 text-sm">
                   Final: <b>{currentNode.outcome}</b>
                 </div>
+              )}
+            </Card>
+          )}
+
+          {(phase.kind === "ended" || phase.kind === "idle") && (
+            <Card className="p-4">
+              <div className="mb-2 text-sm font-semibold">Valora esta aventura</div>
+              <div className="flex gap-1">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    onClick={() => submitRating(n)}
+                    className="rounded p-1 hover:bg-muted"
+                    aria-label={`${n} estrellas`}
+                  >
+                    <Star
+                      className={`h-6 w-6 ${
+                        myRating && n <= myRating
+                          ? "fill-yellow-400 text-yellow-400"
+                          : "text-muted-foreground"
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+              {!user && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  <Link to="/login" className="underline">Inicia sesión</Link> para valorar.
+                </p>
               )}
             </Card>
           )}
@@ -487,51 +516,35 @@ function PlayPage() {
               <Separator className="my-2" />
               <div className="text-xs">
                 <div className="mb-1 font-semibold">Inventario</div>
-                {player.inventory.length === 0 && (
-                  <div className="text-muted-foreground">(vacío)</div>
+                {player.inventory.length === 0 ? (
+                  <div className="text-muted-foreground">vacío</div>
+                ) : (
+                  player.inventory.map((inv) => {
+                    const it = itemsById.get(inv.itemId);
+                    return (
+                      <div key={inv.itemId} className="flex justify-between">
+                        <span>{it?.name ?? inv.itemId}</span>
+                        <span className="text-muted-foreground">x{inv.quantity}</span>
+                      </div>
+                    );
+                  })
                 )}
-                {player.inventory.map((inv) => (
-                  <InventoryRow key={inv.itemId} item={itemsById.get(inv.itemId)} qty={inv.quantity} />
-                ))}
               </div>
-              {player.knownPhrases.size > 0 && (
-                <>
-                  <Separator className="my-2" />
-                  <div className="text-xs">
-                    <div className="mb-1 font-semibold">Conocimiento</div>
-                    {[...player.knownPhrases].map((p) => (
-                      <div key={p} className="text-muted-foreground">📜 {p}</div>
-                    ))}
-                  </div>
-                </>
-              )}
             </Card>
           )}
-
-          <Card className="flex min-h-0 flex-1 flex-col p-3">
-            <div className="mb-2 text-sm font-semibold">Registro</div>
-            <ScrollArea className="h-[28rem]">
-              <div className="flex flex-col gap-1 text-xs">
-                {log.map((line, i) => (
-                  <div key={i} className="text-muted-foreground">
-                    {line}
-                  </div>
+          <Card className="flex-1 p-3">
+            <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Log</div>
+            <ScrollArea className="h-[400px]">
+              <div className="flex flex-col gap-1 pr-2 text-xs">
+                {log.map((l, i) => (
+                  <div key={i}>{l}</div>
                 ))}
               </div>
             </ScrollArea>
           </Card>
         </aside>
       </div>
-    </div>
-  );
-}
-
-function InventoryRow({ item, qty }: { item: Item | undefined; qty: number }) {
-  if (!item) return null;
-  return (
-    <div className="flex justify-between">
-      <span>{item.name}</span>
-      <span className="text-muted-foreground">x{qty}</span>
+      <Toaster richColors position="bottom-right" />
     </div>
   );
 }
@@ -550,43 +563,37 @@ function CombatPanel({
   const [stance, setStance] = useState<Stance>("normal");
   return (
     <div className="flex flex-col gap-3 rounded-md border bg-muted/30 p-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Swords className="h-4 w-4" />
-          <span className="font-semibold">{enemy.name}</span>
-          <Badge variant="outline">Ronda {round}</Badge>
-        </div>
-        <span className="flex items-center gap-1 text-sm">
-          <Heart className="h-4 w-4 text-destructive" /> {enemyHp}/{enemy.hp}
+      <div className="flex items-center justify-between text-sm">
+        <span>
+          <b>{enemy.name}</b> · HP {enemyHp}/{enemy.hp}
         </span>
+        <Badge variant="outline">Ronda {round}</Badge>
       </div>
-
       <div>
-        <div className="mb-1 text-xs font-semibold uppercase text-muted-foreground">
-          Postura
-        </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="mb-1 text-xs font-semibold">Postura</div>
+        <div className="grid grid-cols-3 gap-1">
           {STANCES.map((s) => (
             <Button
               key={s.value}
               size="sm"
               variant={stance === s.value ? "default" : "outline"}
               onClick={() => setStance(s.value)}
-              className="flex h-auto flex-col items-start py-2"
+              className="text-xs"
             >
-              <span className="font-semibold">{s.label}</span>
-              <span className="text-[10px] opacity-80">{s.description}</span>
+              {s.label}
             </Button>
           ))}
         </div>
+        <div className="mt-1 text-[10px] text-muted-foreground">
+          {STANCES.find((s) => s.value === stance)?.description}
+        </div>
       </div>
-
       <div className="flex gap-2">
         <Button className="flex-1" onClick={() => onAct(stance, "attack")}>
-          <Swords className="h-4 w-4" /> Atacar
+          Atacar
         </Button>
         <Button variant="outline" onClick={() => onAct(stance, "flee")}>
-          Huir (DC {enemy.fleeDC})
+          Huir
         </Button>
       </div>
     </div>
