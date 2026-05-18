@@ -14,7 +14,185 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      enemies: {
+        Row: {
+          created_at: string
+          damage: number
+          defense: number
+          flee_dc: number
+          hp: number
+          id: string
+          image: string | null
+          name: string
+          owner_id: string
+          strength: number
+        }
+        Insert: {
+          created_at?: string
+          damage?: number
+          defense?: number
+          flee_dc?: number
+          hp?: number
+          id?: string
+          image?: string | null
+          name?: string
+          owner_id: string
+          strength?: number
+        }
+        Update: {
+          created_at?: string
+          damage?: number
+          defense?: number
+          flee_dc?: number
+          hp?: number
+          id?: string
+          image?: string | null
+          name?: string
+          owner_id?: string
+          strength?: number
+        }
+        Relationships: []
+      }
+      items: {
+        Row: {
+          consumable: boolean
+          created_at: string
+          description: string
+          hp_modifier: number
+          id: string
+          image: string | null
+          modifiers: Json
+          name: string
+          owner_id: string
+          type: string
+        }
+        Insert: {
+          consumable?: boolean
+          created_at?: string
+          description?: string
+          hp_modifier?: number
+          id?: string
+          image?: string | null
+          modifiers?: Json
+          name?: string
+          owner_id: string
+          type?: string
+        }
+        Update: {
+          consumable?: boolean
+          created_at?: string
+          description?: string
+          hp_modifier?: number
+          id?: string
+          image?: string | null
+          modifiers?: Json
+          name?: string
+          owner_id?: string
+          type?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          display_name: string | null
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          id: string
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      stories: {
+        Row: {
+          created_at: string
+          drawflow: Json | null
+          id: string
+          is_published: boolean
+          meta: Json
+          nodes: Json
+          owner_id: string
+          published_at: string | null
+          rating_count: number
+          rating_sum: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          drawflow?: Json | null
+          id?: string
+          is_published?: boolean
+          meta?: Json
+          nodes?: Json
+          owner_id: string
+          published_at?: string | null
+          rating_count?: number
+          rating_sum?: number
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          drawflow?: Json | null
+          id?: string
+          is_published?: boolean
+          meta?: Json
+          nodes?: Json
+          owner_id?: string
+          published_at?: string | null
+          rating_count?: number
+          rating_sum?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      story_ratings: {
+        Row: {
+          created_at: string
+          rating: number
+          story_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          rating: number
+          story_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          rating?: number
+          story_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "story_ratings_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "stories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
