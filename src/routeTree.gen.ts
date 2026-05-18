@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PlayStoryIdRouteImport } from './routes/play.$storyId'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminStoryIdRouteImport } from './routes/_authenticated/admin.$storyId'
@@ -42,6 +43,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlayStoryIdRoute = PlayStoryIdRouteImport.update({
+  id: '/play/$storyId',
+  path: '/play/$storyId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
   id: '/account',
   path: '/account',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/play/$storyId': typeof PlayStoryIdRoute
   '/admin/$storyId': typeof AuthenticatedAdminStoryIdRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
 }
@@ -74,6 +81,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/play/$storyId': typeof PlayStoryIdRoute
   '/admin/$storyId': typeof AuthenticatedAdminStoryIdRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
 }
@@ -85,6 +93,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/play/$storyId': typeof PlayStoryIdRoute
   '/_authenticated/admin/$storyId': typeof AuthenticatedAdminStoryIdRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
 }
@@ -96,6 +105,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/signup'
     | '/account'
+    | '/play/$storyId'
     | '/admin/$storyId'
     | '/admin/'
   fileRoutesByTo: FileRoutesByTo
@@ -105,6 +115,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/signup'
     | '/account'
+    | '/play/$storyId'
     | '/admin/$storyId'
     | '/admin'
   id:
@@ -115,6 +126,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/signup'
     | '/_authenticated/account'
+    | '/play/$storyId'
     | '/_authenticated/admin/$storyId'
     | '/_authenticated/admin/'
   fileRoutesById: FileRoutesById
@@ -125,6 +137,7 @@ export interface RootRouteChildren {
   ExploreRoute: typeof ExploreRoute
   LoginRoute: typeof LoginRoute
   SignupRoute: typeof SignupRoute
+  PlayStoryIdRoute: typeof PlayStoryIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -162,6 +175,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/play/$storyId': {
+      id: '/play/$storyId'
+      path: '/play/$storyId'
+      fullPath: '/play/$storyId'
+      preLoaderRoute: typeof PlayStoryIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/account': {
@@ -210,6 +230,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExploreRoute: ExploreRoute,
   LoginRoute: LoginRoute,
   SignupRoute: SignupRoute,
+  PlayStoryIdRoute: PlayStoryIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
