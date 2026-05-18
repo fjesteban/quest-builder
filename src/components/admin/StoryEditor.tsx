@@ -18,7 +18,7 @@ import {
   type NodeKind,
   type StoryFile,
 } from "@/lib/story-types";
-import { Download, Upload, ZoomIn, ZoomOut, Maximize, Play, Save } from "lucide-react";
+import { Download, Upload, ZoomIn, ZoomOut, Maximize, Play } from "lucide-react";
 import { toast } from "sonner";
 
 function nodeHtml(id: number | string, data: NodeData, isStart: boolean): string {
