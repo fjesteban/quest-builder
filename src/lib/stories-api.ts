@@ -37,7 +37,7 @@ export async function listMyStories(): Promise<StoryListItem[]> {
     .select("id,title,is_published,updated_at,rating_count,rating_sum")
     .order("updated_at", { ascending: false });
   if (error) throw error;
-  return data as StoryListItem[];
+  return data as unknown as StoryListItem[];
 }
 
 export async function createStory(ownerId: string, title = "Nueva aventura"): Promise<StoryRow> {
@@ -46,21 +46,21 @@ export async function createStory(ownerId: string, title = "Nueva aventura"): Pr
     .insert({
       owner_id: ownerId,
       title,
-      meta: { ...DEFAULT_META, title },
-      nodes: {},
+      meta: { ...DEFAULT_META, title } as never,
+      nodes: {} as never,
       drawflow: null,
     })
     .select("*")
     .single();
   if (error) throw error;
-  return data as StoryRow;
+  return data as unknown as StoryRow;
 }
 
 export async function getStory(id: string): Promise<StoryRow> {
   const { data, error } = await supabase.from("stories").select("*").eq("id", id).maybeSingle();
   if (error) throw error;
   if (!data) throw new Error("Historia no encontrada");
-  return data as StoryRow;
+  return data as unknown as StoryRow;
 }
 
 export interface UpdateStoryPayload {
@@ -71,7 +71,7 @@ export interface UpdateStoryPayload {
 }
 
 export async function updateStory(id: string, payload: UpdateStoryPayload) {
-  const { error } = await supabase.from("stories").update(payload).eq("id", id);
+  const { error } = await supabase.from("stories").update(payload as never).eq("id", id);
   if (error) throw error;
 }
 
@@ -87,10 +87,10 @@ export async function publishStory(id: string, snapshot: { items: Item[]; enemie
     .eq("id", id)
     .single();
   if (e1) throw e1;
-  const meta = { ...(current.meta as StoryMeta), snapshot };
+  const meta = { ...(current.meta as unknown as StoryMeta), snapshot };
   const { error } = await supabase
     .from("stories")
-    .update({ is_published: true, published_at: new Date().toISOString(), meta })
+    .update({ is_published: true, published_at: new Date().toISOString(), meta: meta as never })
     .eq("id", id);
   if (error) throw error;
 }
@@ -120,7 +120,7 @@ export async function listPublishedStories(): Promise<PublishedStorySummary[]> {
     .eq("is_published", true)
     .order("published_at", { ascending: false });
   if (error) throw error;
-  const rows = data as Omit<PublishedStorySummary, "author_name">[];
+  const rows = data as unknown as Omit<PublishedStorySummary, "author_name">[];
   const ownerIds = Array.from(new Set(rows.map((r) => r.owner_id)));
   let names: Record<string, string | null> = {};
   if (ownerIds.length) {
@@ -142,7 +142,7 @@ export async function getPublishedStory(id: string): Promise<StoryRow> {
     .maybeSingle();
   if (error) throw error;
   if (!data) throw new Error("Historia no encontrada o no publicada");
-  return data as StoryRow;
+  return data as unknown as StoryRow;
 }
 
 export async function rateStory(storyId: string, userId: string, rating: number) {

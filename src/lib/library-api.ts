@@ -89,7 +89,7 @@ export async function updateItemRow(id: string, patch: Partial<Item>) {
   if (patch.hpModifier !== undefined) row.hp_modifier = patch.hpModifier;
   if (patch.consumable !== undefined) row.consumable = patch.consumable;
   if (patch.image !== undefined) row.image = patch.image;
-  const { error } = await supabase.from("items").update(row).eq("id", id);
+  const { error } = await supabase.from("items").update(row as never).eq("id", id);
   if (error) throw error;
 }
 
@@ -117,7 +117,7 @@ export async function updateEnemyRow(id: string, patch: Partial<Enemy>) {
   if (patch.damage !== undefined) row.damage = patch.damage;
   if (patch.fleeDC !== undefined) row.flee_dc = patch.fleeDC;
   if (patch.image !== undefined) row.image = patch.image;
-  const { error } = await supabase.from("enemies").update(row).eq("id", id);
+  const { error } = await supabase.from("enemies").update(row as never).eq("id", id);
   if (error) throw error;
 }
 
