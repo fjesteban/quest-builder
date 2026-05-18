@@ -231,14 +231,8 @@ export function StoryEditor({ storyId, onPublishToggle, isPublished }: StoryEdit
     reader.readAsText(file);
   }
 
-  function saveStory() {
-    storyStore.flush();
-    toast.success("Historia guardada");
-  }
-
   function openPlayMode() {
-    storyStore.flush();
-    window.open("/play", "_blank", "noopener,noreferrer");
+    window.open(`/play/${storyId}`, "_blank", "noopener,noreferrer");
   }
 
   return (
@@ -251,9 +245,15 @@ export function StoryEditor({ storyId, onPublishToggle, isPublished }: StoryEdit
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" onClick={saveStory}>
-            <Save className="h-3 w-3" /> Guardar
-          </Button>
+          {onPublishToggle && (
+            <Button
+              size="sm"
+              variant={isPublished ? "secondary" : "default"}
+              onClick={() => onPublishToggle(!isPublished)}
+            >
+              {isPublished ? "Despublicar" : "Publicar"}
+            </Button>
+          )}
           <Button size="sm" onClick={openPlayMode}>
             <Play className="h-3 w-3" /> Probar
           </Button>
