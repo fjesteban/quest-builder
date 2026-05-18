@@ -1,8 +1,6 @@
 import { useSyncExternalStore } from "react";
 import {
   DEFAULT_META,
-  STORAGE_KEY,
-  migrateItemType,
   type Enemy,
   type Item,
   type NodeData,
@@ -11,6 +9,7 @@ import {
 } from "./story-types";
 
 interface StoryState {
+  currentStoryId: string | null;
   meta: StoryMeta;
   enemies: Enemy[];
   items: Item[];
@@ -18,92 +17,32 @@ interface StoryState {
   drawflow: unknown;
 }
 
+const empty: StoryState = {
+  currentStoryId: null,
+  meta: DEFAULT_META,
+  enemies: [],
+  items: [],
+  nodes: {},
+  drawflow: null,
+};
+
 const listeners = new Set<() => void>();
-
-let state: StoryState = load();
-
-function normalizeState(file: Partial<StoryFile>): StoryState {
-  const nodes: Record<string, NodeData> = {};
-  for (const [id, n] of Object.entries(file.nodes ?? {})) {
-    if (n && (n as NodeData).kind === "treasure") {
-      const legacy = n as unknown as { itemId?: string | null; quantity?: number; pool?: unknown };
-      if (!Array.isArray(legacy.pool)) {
-        nodes[id] = {
-          kind: "treasure",
-          title: (n as NodeData).title,
-          text: (n as NodeData).text,
-          pool: [
-            {
-              id: crypto.randomUUID(),
-              itemId: legacy.itemId ?? null,
-              quantity: legacy.quantity ?? 1,
-            },
-          ],
-        };
-        continue;
-      }
-    }
-    nodes[id] = n as NodeData;
-  }
-
-  return {
-    meta: { ...DEFAULT_META, ...file.meta },
-    enemies: file.enemies ?? [],
-    items: (file.items ?? []).map((i) => ({ ...i, type: migrateItemType(i.type as string) })),
-    nodes,
-    drawflow: file.drawflow ?? null,
-  };
-}
-
-function load(): StoryState {
-  const empty: StoryState = { meta: DEFAULT_META, enemies: [], items: [], nodes: {}, drawflow: null };
-  if (typeof window === "undefined") return empty;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return empty;
-    const parsed = JSON.parse(raw) as StoryFile;
-    return normalizeState(parsed);
-  } catch {
-    return empty;
-  }
-}
-
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
-function writeNow() {
-  if (typeof window === "undefined") return;
-  const file: StoryFile = {
-    version: 1,
-    meta: state.meta,
-    enemies: state.enemies,
-    items: state.items,
-    nodes: state.nodes,
-    drawflow: state.drawflow,
-  };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(file));
-}
-function persist() {
-  if (typeof window === "undefined") return;
-  if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    saveTimer = null;
-    writeNow();
-  }, 250);
-}
-function flush() {
-  if (saveTimer) {
-    clearTimeout(saveTimer);
-    saveTimer = null;
-  }
-  writeNow();
-}
+let state: StoryState = empty;
 
 function emit() {
   listeners.forEach((l) => l());
 }
 
+/** Called by remote-sync hooks; the store does NOT persist on its own. */
+type PersistFn = (next: StoryState) => void;
+let persistCb: PersistFn | null = null;
+export function setPersistCallback(cb: PersistFn | null) {
+  persistCb = cb;
+}
+
 function notify() {
   emit();
-  persist();
+  if (persistCb) persistCb(state);
 }
 
 export const storyStore = {
@@ -114,9 +53,26 @@ export const storyStore = {
   get(): StoryState {
     return state;
   },
-  flush,
-  reload() {
-    state = load();
+  reset() {
+    state = empty;
+    emit();
+  },
+  hydrate(opts: {
+    storyId: string;
+    meta: StoryMeta;
+    nodes: Record<string, NodeData>;
+    drawflow: unknown;
+    items: Item[];
+    enemies: Enemy[];
+  }) {
+    state = {
+      currentStoryId: opts.storyId,
+      meta: { ...DEFAULT_META, ...opts.meta },
+      nodes: opts.nodes ?? {},
+      drawflow: opts.drawflow ?? null,
+      items: opts.items ?? [],
+      enemies: opts.enemies ?? [],
+    };
     emit();
   },
   setMeta(patch: Partial<StoryMeta>) {
@@ -138,40 +94,46 @@ export const storyStore = {
   },
   setDrawflow(data: unknown) {
     state = { ...state, drawflow: data };
-    persist();
-  },
-  addEnemy(enemy: Enemy) {
-    state = { ...state, enemies: [...state.enemies, enemy] };
     notify();
   },
-  updateEnemy(id: string, patch: Partial<Enemy>) {
-    state = {
-      ...state,
-      enemies: state.enemies.map((e) => (e.id === id ? { ...e, ...patch } : e)),
-    };
-    notify();
-  },
-  removeEnemy(id: string) {
-    state = { ...state, enemies: state.enemies.filter((e) => e.id !== id) };
-    notify();
-  },
-  addItem(item: Item) {
+  // Local cache mutators for the library (Supabase writes are handled by the caller)
+  addItemLocal(item: Item) {
     state = { ...state, items: [...state.items, item] };
-    notify();
+    emit();
   },
-  updateItem(id: string, patch: Partial<Item>) {
+  updateItemLocal(id: string, patch: Partial<Item>) {
     state = {
       ...state,
       items: state.items.map((i) => (i.id === id ? { ...i, ...patch } : i)),
     };
-    notify();
+    emit();
   },
-  removeItem(id: string) {
+  removeItemLocal(id: string) {
     state = { ...state, items: state.items.filter((i) => i.id !== id) };
-    notify();
+    emit();
+  },
+  addEnemyLocal(enemy: Enemy) {
+    state = { ...state, enemies: [...state.enemies, enemy] };
+    emit();
+  },
+  updateEnemyLocal(id: string, patch: Partial<Enemy>) {
+    state = {
+      ...state,
+      enemies: state.enemies.map((e) => (e.id === id ? { ...e, ...patch } : e)),
+    };
+    emit();
+  },
+  removeEnemyLocal(id: string) {
+    state = { ...state, enemies: state.enemies.filter((e) => e.id !== id) };
+    emit();
   },
   replaceAll(file: StoryFile) {
-    state = normalizeState(file);
+    state = {
+      ...state,
+      meta: { ...DEFAULT_META, ...file.meta },
+      nodes: file.nodes ?? {},
+      drawflow: file.drawflow ?? null,
+    };
     notify();
   },
   exportJson(): string {
@@ -191,6 +153,6 @@ export function useStory() {
   return useSyncExternalStore(
     storyStore.subscribe,
     storyStore.get,
-    storyStore.get,
+    () => empty,
   );
 }
