@@ -59,7 +59,13 @@ function escapeHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-export function StoryEditor() {
+interface StoryEditorProps {
+  storyId: string;
+  onPublishToggle?: (next: boolean) => Promise<void> | void;
+  isPublished?: boolean;
+}
+
+export function StoryEditor({ storyId, onPublishToggle, isPublished }: StoryEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<Drawflow | null>(null);
   const [mounted, setMounted] = useState(false);
